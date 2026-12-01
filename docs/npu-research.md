@@ -9,7 +9,7 @@ Two stacks reach it, and they need different kernel drivers:
 | **Vendor NOE** — `libnoe` + `.cix` graphs from CIX's Compass compiler | vision, audio, anything static-shape | stock KMD 5.11.0 (shipped) |
 | **tinygrad `ZHOUYI`** — own kernels straight to `/dev/aipu` | the same, plus **LLMs** | KMD 6.2.0 + WBUF ([details](npu-llm.md)) |
 
-Only one driver can be loaded at a time, and whichever is loaded breaks the other stack — the 5.11 UAPI declares `aipu_cap.asid_base[32]` where 6.x declares `[4]`, which changes the `QUERY_CAP` ioctl number, so a `libnoe` built against 5.11 fails its first call. Both are installed at once and the **boot** chooses between them: swap with `scripts/board/npu-driver.sh stock|zv3`, which reboots. Never `rmmod aipu` — it panics the kernel, 3 for 3.
+Only one driver can be loaded at a time, and whichever is loaded breaks the other stack — the 5.11 UAPI declares `aipu_cap.asid_base[32]` where 6.x declares `[4]`, which changes the `QUERY_CAP` ioctl number, so a `libnoe` built against 5.11 fails its first call. Both are installed at once and the **boot** chooses between them: swap with `scripts/board/npu-driver.sh stock|zv3`, which reboots.
 
 ## Measured here
 

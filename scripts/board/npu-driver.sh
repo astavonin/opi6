@@ -3,17 +3,19 @@
 #
 # Runs ON THE BOARD. Needs passwordless sudo.
 #
-# NEVER `rmmod aipu` on this board. It panics the kernel: measured 2026-12-01,
-# three attempts gave three all-CPU NMI backtraces ending in
-# "[rmmod]SMP: stopping secondary CPUs" and three auto-reboots. A driver swap
-# therefore goes through a reboot, which is the whole reason this script exists.
+# This swaps by reboot because the boot is what chooses the driver, not because
+# unloading is unsafe. On 6.2.0-1+zv3.2 `rmmod aipu` and `modprobe aipu` cycle
+# cleanly (verified 2026-12-01). Unloading did panic the kernel 3 for 3 on our
+# patched zv3.1 build, but that was our own devfreq patch leaving an ERR_PTR in
+# opp_pmdomain for sky1_npu_devfreq_remove() to trip over; upstream 85db667
+# fixed it. Do not reintroduce a warn-and-continue patch over an older base.
 #
 # Two drivers compete at every boot, and the winner decides which userspace
 # stack works at all:
 #
 #   stock 5.11.0     vendor libnoe / NOE_Engine, i.e. .cix graphs
 #                    insmod'd by /usr/bin/load-gpu-modules.sh line 12
-#   6.2.0-1+zv3.1    tinygrad ZHOUYI backend, i.e. LLMs
+#   6.2.0-1+zv3.2    tinygrad ZHOUYI backend, i.e. LLMs
 #                    modprobe'd by udev out of the DKMS tree
 #
 # They cannot coexist. libnoe 2.0.4 is built against the 5.11 UAPI, where
@@ -35,7 +37,7 @@ usage() {
 usage: npu-driver.sh <stock|zv3|status> [--no-reboot]
 
   stock   boot the vendor 5.11.0 driver (libnoe, .cix graphs)
-  zv3     boot the 6.2.0-1+zv3.1 driver (tinygrad ZHOUYI, LLMs)
+  zv3     boot the 6.2.0-1+zv3.2 driver (tinygrad ZHOUYI, LLMs)
   status  report what is loaded and which driver the next boot would pick
 
   --no-reboot   stage the change only; it takes effect on the next boot

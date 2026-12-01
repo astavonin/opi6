@@ -10,25 +10,27 @@ Every job timed out on the stock 5.11.0 driver — a one-task kernel over two fl
 
 The author's suspicion ([issue #1](https://github.com/Reonarudo/tinygrad-npu-examples/issues/1)) was our unaligned ASID0 base, `0x780000000`. Aligning it down to its 4 GiB floor — a one-line change to `aipu_mm_set_asid_base()`, whose multi-region path already does this — **did not help**. The 5.11 line is simply not a driver this backend runs on.
 
-What works is **their driver**, [sky1-zhouyi-v3-driver](https://github.com/Reonarudo/sky1-zhouyi-v3-driver) (CIX 6.2.0-1 plus hardening and the zero-copy WBUF/SLOT ioctls), with one local patch:
+What works is **their driver**, [sky1-zhouyi-v3-driver](https://github.com/Reonarudo/sky1-zhouyi-v3-driver) (CIX 6.2.0-1 plus hardening and the zero-copy WBUF/SLOT ioctls), at upstream `main` with **no local patch** — built here as `cix-npu-driver-dkms 6.2.0-1+zv3.2`.
 
-> `sky1_npu_devfreq_init()` calls `dev_pm_domain_attach_by_name(dev, "perf")`, which returns NULL on 6.6 — probe aborts with `-EFAULT` and no `/dev/aipu` appears. DVFS is optional, so warn and continue instead of failing. The examples are measured at default clocks anyway.
->
-> The patch is `patches/sky1-zhouyi-v3-driver-devfreq-6.6.patch`, against their `9edd06b`. It is also the only change we carry to their tree, and it is offered upstream in [issue #1](https://github.com/Reonarudo/tinygrad-npu-examples/issues/1). The domain is not absent in general: on this kernel every CPU and the Mali GPU log `EM: created perf domain`, and only `CIXH4000` fails.
+It needed one for a while, and that is worth keeping on the record because the patch was worse than useless. On `6.6` the firmware describes no SCMI perf domain, so `sky1_npu_devfreq_init()` fails and probe used to abort with it — no `/dev/aipu`. Our fix made probe warn and continue, which worked and also left the `ERR_PTR` from `dev_pm_domain_attach_by_name()` sitting in `opp_pmdomain`. `sky1_npu_devfreq_remove()` tests that field for NULL only, so every unload handed a bogus pointer to the OPP core: that is the `rmmod` panic, and it was ours. Upstream `85db667` does it properly, nulling the field and returning the real error, and `f91f8dd` stops the driver re-adding the domain's OPPs. Both landed 2026-11-27; we moved to them on 2026-12-01 and deleted our patch.
 
-With that, on `6.6.89-cix`:
+The domain is not absent in general — every CPU and the Mali GPU log `EM: created perf domain`, and only `CIXH4000` fails — so this reads as a firmware/ACPI gap rather than a devfreq one. On `6.6.89-cix`:
 
 ```
-aipu devfreq init failed (-14); continuing without DVFS
-AIPU KMD (v6.2.0-1+zv3.1) probe start...
+devfreq unavailable (-17), continuing without it (no SCMI perf domain?)
+AIPU KMD (v6.2.0-1+zv3.2) probe start...
 V3 IOVA domain: total 0x400000000 (4 ASIDs x 4GB slots, 3GB usable)
 ```
+
+`-17` is `EEXIST`: the attach returns an `ERR_PTR` here and never NULL, which is exactly why the warn-and-continue patch was fatal rather than merely redundant.
 
 ASID bases become `0x0` — 4 GiB-aligned by construction — `zero_copy` reports `True`, and the backend runs: elementwise correct, 8×8 matmul error `0.0`.
 
 **This costs the vendor stack.** `libnoe` 2.0.4 is built against the 5.11 UAPI and fails its first `QUERY_CAP` against a 6.x driver — the symptom is `query capability [fail]` and then `noe_init_context fail`.
 
-Swap between them with `scripts/board/npu-driver.sh stock|zv3`, which reboots. **Do not `rmmod aipu`** — it panics this board, every time. Both drivers are present at all times and the boot decides between them: udev's modprobe pulls the DKMS zv3 module, `/usr/bin/load-gpu-modules.sh` line 12 insmods the vendor's stock `aipu.ko`, and udev normally gets there first, which is why the vendor script's insmod is always logged failing with `File exists`. Holding off udev with `install aipu /bin/true` in `modprobe.d` hands the boot to the vendor script; `insmod` ignores `modprobe.d`, so it still loads. Nothing needs uninstalling in either direction.
+Swap between them with `scripts/board/npu-driver.sh stock|zv3`, which reboots. Both drivers are present at all times and the boot decides between them: udev's modprobe pulls the DKMS zv3 module, `/usr/bin/load-gpu-modules.sh` line 12 insmods the vendor's stock `aipu.ko`, and udev normally gets there first, which is why the vendor script's insmod is always logged failing with `File exists`. Holding off udev with `install aipu /bin/true` in `modprobe.d` hands the boot to the vendor script; `insmod` ignores `modprobe.d`, so it still loads. Nothing needs uninstalling in either direction.
+
+The script reboots because that is deterministic, not because unloading is unsafe: on zv3.2 `rmmod aipu` followed by `modprobe aipu` cycles cleanly, verified 2026-12-01 with two loads in one boot and no duplicate-OPP warnings. That also lifts a blocker recorded in `README.md` — the NPU driver *can* now be unloaded to take it out of a test as a variable.
 
 ## What fits in 16 GB
 
