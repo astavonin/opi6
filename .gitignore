@@ -5,3 +5,6 @@
 
 # Evidence logs behind published measurements are tracked deliberately.
 !scripts/board/logs/*.log
+
+# Board artifacts pulled off the device (stock NPU module and its source) — binaries, not sources we own.
+board-files/

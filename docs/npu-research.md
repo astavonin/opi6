@@ -9,16 +9,18 @@ Two stacks reach it, and they need different kernel drivers:
 | **Vendor NOE** — `libnoe` + `.cix` graphs from CIX's Compass compiler | vision, audio, anything static-shape | stock KMD 5.11.0 (shipped) |
 | **tinygrad `ZHOUYI`** — own kernels straight to `/dev/aipu` | the same, plus **LLMs** | KMD 6.2.0 + WBUF ([details](npu-llm.md)) |
 
-Only one driver can be loaded at a time, and swapping breaks the other stack — the 5.11 UAPI declares `aipu_cap.asid_base[32]` where 6.x declares `[4]`, which changes the `QUERY_CAP` ioctl number, so a `libnoe` built against 5.11 fails its first call.
+Only one driver can be loaded at a time, and whichever is loaded breaks the other stack — the 5.11 UAPI declares `aipu_cap.asid_base[32]` where 6.x declares `[4]`, which changes the `QUERY_CAP` ioctl number, so a `libnoe` built against 5.11 fails its first call. Both are installed at once and the **boot** chooses between them: swap with `scripts/board/npu-driver.sh stock|zv3`, which reboots. Never `rmmod aipu` — it panics the kernel, 3 for 3.
 
 ## Measured here
 
-| What | Result |
-|---|---|
-| MobileNet v2 (hub `.cix`) via `NOE_Engine` | **1.7–2.7 ms**, ~500/s, five consecutive calls |
-| openpilot supercombo, compiled by us | **73 ms** (13.7 Hz); `modeld` wants 20 Hz — see [npu-openpilot.md](npu-openpilot.md) |
-| tinygrad elementwise + 8×8 matmul | correct, matmul error 0.0 — **only** on the 6.2.0 driver |
-| Driver memory reservation | `rmmod aipu` frees **4.01 GB**; 5.11 carves 4 × 1 GiB ASID windows on a 16 GB board |
+| What | Device time | Whole `forward()` call |
+|---|---|---|
+| MobileNet v2 (hub `.cix`) via `NOE_Engine` | **0.87 ms**, 1145/s | 2.43 ms |
+| openpilot supercombo, compiled by us | **51.15 ms** (19.6 Hz) | 74.60 ms — see [npu-openpilot.md](npu-openpilot.md) |
+| tinygrad elementwise + 8×8 matmul | correct, matmul error 0.0 — **only** on the 6.2.0 driver | — |
+| Driver memory reservation | 5.11 carves 4 × 1 GiB ASID windows on a 16 GB board; 6.2.0 reports 4 × 4 GiB slots, 3 GiB usable | — |
+
+**Quote the device column, and never the other one.** `EngineInfer.forward()` is not an inference call: per invocation it creates a job, quantizes every input through float64 in numpy, loads the tensors, runs `noe_job_infer_sync`, reads every output back and rescales it to float32, then cleans the job. Timing the whole call charges all of that to the NPU — 64% of MobileNet's figure and 31% of supercombo's. The wrapper times `infer_sync` itself and exposes it as `get_cur_dur()`, so one run yields both. `scripts/board/npu-vendor-bench.py` reports them side by side.
 
 ## What the hub offers
 

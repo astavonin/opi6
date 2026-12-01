@@ -1,14 +1,20 @@
 # openpilot's driving model on the NPU
 
-comma.ai's `supercombo` compiles for the Zhouyi and runs on this board at **73 ms per frame (13.7 Hz)**. `modeld` runs at `DT_MDL = 0.05`, so it wants **20 Hz / 50 ms** — this is 1.46× too slow as built.
+comma.ai's `supercombo` compiles for the Zhouyi and runs on this board in **51 ms of NPU time (19.6 Hz)**. `modeld` runs at `DT_MDL = 0.05`, so it wants **20 Hz / 50 ms** — the model is 1.02× that budget, not the 1.46× over it that an earlier measurement here claimed.
 
 ```
-Input tensor count is 7.   Output tensor count is 4.
 outputs: [(2580,), (1966080,), (1056,), (65536,)]
-latency ms: mean 72.98  min 63.94  max 82.41  p50 72.15
+iters 20, warm (first call discarded)
+  forward() wall       mean   74.60  min   65.18  max   82.17  p50   73.82 ms
+  noe_job_infer_sync   mean   51.15  min   49.97  max   53.35  p50   50.91 ms
+  host overhead        mean   23.45  min   14.38  max   31.08  p50   21.83 ms
 ```
 
-Output shapes are right: 2580 driving outputs plus the three state tensors. GBuilder estimates ~141 MB of DDR traffic per inference, about 6 ms at port speed, so the gap is launch and compute overhead rather than bandwidth — there is room to chase.
+**An earlier note here read 73 ms and called the model 1.46× too slow.** That was `EngineInfer.forward()` wall time, which per call also quantizes 2.36 M input elements through float64 in numpy and rescales a 1.97 M-element output to float32 — 23 ms of host work booked against the NPU. See [npu-research.md](npu-research.md) for which timer to quote.
+
+So the NPU is not what would miss the deadline. Whether a real 20 Hz loop closes depends on the host path, and the 23 ms above does not predict it either way: a deployment feeds camera frames as uint8 through the C API rather than quantizing float64 in Python, but it still owes input marshalling and output parsing that this synthetic harness never does.
+
+Output shapes are right: 2580 driving outputs plus the three state tensors. GBuilder estimates ~141 MB of DDR traffic per inference, about 6 ms at port speed, so the 51 ms is launch and compute rather than bandwidth — there is room to chase.
 
 **Accuracy is unvalidated.** Calibration used synthetic noise, so the quantized weights are fitted to garbage statistics. The Optimizer's reported output cosine against the float reference was 0.984 / 1.0 / 1.0 / 0.999 *on that noise*, which says the pipeline is faithful, not that the model is. Real numbers need recorded route frames.
 

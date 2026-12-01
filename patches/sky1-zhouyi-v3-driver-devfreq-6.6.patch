@@ -1,0 +1,37 @@
+Let the Zhouyi V3 driver probe on 6.6 when there is no NPU perf domain.
+
+Against Reonarudo/sky1-zhouyi-v3-driver, base commit 9edd06b ("README: say the
+driver is a work in progress"). Needed to get a /dev/aipu at all on 6.6.89-cix:
+sky1_npu_devfreq_init()'s dev_pm_domain_attach_by_name(dev, "perf") returns NULL
+there, so it returns -EFAULT and sky1_npu_probe() aborts through
+err_teardown_cores. The domain is not missing in general — on this kernel every
+CPU and the Mali GPU log "EM: created perf domain", and only CIXH4000 fails — so
+this looks like a firmware/ACPI gap rather than a devfreq one.
+
+Offered upstream in Reonarudo/tinygrad-npu-examples issue #1; they may prefer to
+gate on the domain being absent rather than on init failing. See
+docs/npu-llm.md.
+
+    cd <clone of sky1-zhouyi-v3-driver> && git apply <this file>
+
+diff --git a/driver/armchina-npu/sky1/sky1.c b/driver/armchina-npu/sky1/sky1.c
+index 81bf359..3c24493 100644
+--- a/driver/armchina-npu/sky1/sky1.c
++++ b/driver/armchina-npu/sky1/sky1.c
+@@ -494,8 +494,14 @@ static int sky1_npu_probe(struct platform_device *p_dev)
+
+ 	ret = sky1_npu_devfreq_init(&p_dev->dev, cix_aipu_priv);
+ 	if (ret) {
+-		dev_err(&p_dev->dev, "aipu devfreq init failed, ret: %d\n", ret);
+-		goto err_teardown_cores;
++		/*
++		 * 6.6 does not expose the SCMI "perf" power domain this expects, so the attach
++		 * inside sky1_npu_devfreq_init() fails with -EFAULT. DVFS is optional: without it
++		 * the NPU runs at its default clocks, which is what the examples are measured at.
++		 */
++		dev_warn(&p_dev->dev,
++			 "aipu devfreq init failed (%d); continuing without DVFS\n", ret);
++		ret = 0;
+ 	}
+
+ #ifdef CONFIG_PM

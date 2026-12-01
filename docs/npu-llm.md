@@ -13,6 +13,8 @@ The author's suspicion ([issue #1](https://github.com/Reonarudo/tinygrad-npu-exa
 What works is **their driver**, [sky1-zhouyi-v3-driver](https://github.com/Reonarudo/sky1-zhouyi-v3-driver) (CIX 6.2.0-1 plus hardening and the zero-copy WBUF/SLOT ioctls), with one local patch:
 
 > `sky1_npu_devfreq_init()` calls `dev_pm_domain_attach_by_name(dev, "perf")`, which returns NULL on 6.6 — probe aborts with `-EFAULT` and no `/dev/aipu` appears. DVFS is optional, so warn and continue instead of failing. The examples are measured at default clocks anyway.
+>
+> The patch is `patches/sky1-zhouyi-v3-driver-devfreq-6.6.patch`, against their `9edd06b`. It is also the only change we carry to their tree, and it is offered upstream in [issue #1](https://github.com/Reonarudo/tinygrad-npu-examples/issues/1). The domain is not absent in general: on this kernel every CPU and the Mali GPU log `EM: created perf domain`, and only `CIXH4000` fails.
 
 With that, on `6.6.89-cix`:
 
@@ -24,7 +26,9 @@ V3 IOVA domain: total 0x400000000 (4 ASIDs x 4GB slots, 3GB usable)
 
 ASID bases become `0x0` — 4 GiB-aligned by construction — `zero_copy` reports `True`, and the backend runs: elementwise correct, 8×8 matmul error `0.0`.
 
-**This costs the vendor stack.** `libnoe` 2.0.4 is built against the 5.11 UAPI and fails its first `QUERY_CAP` against a 6.x driver. Restore it with `apt remove cix-npu-driver-dkms`, then reload the stock module.
+**This costs the vendor stack.** `libnoe` 2.0.4 is built against the 5.11 UAPI and fails its first `QUERY_CAP` against a 6.x driver — the symptom is `query capability [fail]` and then `noe_init_context fail`.
+
+Swap between them with `scripts/board/npu-driver.sh stock|zv3`, which reboots. **Do not `rmmod aipu`** — it panics this board, every time. Both drivers are present at all times and the boot decides between them: udev's modprobe pulls the DKMS zv3 module, `/usr/bin/load-gpu-modules.sh` line 12 insmods the vendor's stock `aipu.ko`, and udev normally gets there first, which is why the vendor script's insmod is always logged failing with `File exists`. Holding off udev with `install aipu /bin/true` in `modprobe.d` hands the boot to the vendor script; `insmod` ignores `modprobe.d`, so it still loads. Nothing needs uninstalling in either direction.
 
 ## What fits in 16 GB
 
