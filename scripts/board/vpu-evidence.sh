@@ -82,6 +82,23 @@ validate_ref() {
   md5sum "$path" | cut -d' ' -f1
 }
 
+# For a compressed output, size is not predictable from geometry -- but the frame
+# count is, and it is the property every fps figure divides by. `validate_ref`
+# with `any` checked only that the file was non-empty, which left a reference
+# truncated identically to its sessions indistinguishable from a good one.
+validate_ref_frames() {
+  local path=$1 want=$2 label=$3 got
+  if [ ! -s "$path" ]; then
+    printf 'INVALID'; printf '  [%s: file absent or empty]\n' "$label" >&2; return
+  fi
+  got=$(ffprobe -v error -f h264 -select_streams v:0 -count_frames \
+          -show_entries stream=nb_read_frames -of csv=p=0 "$path" 2>/dev/null)
+  if [ "$got" != "$want" ]; then
+    printf 'INVALID'; printf '  [%s: %s frames, expected %s]\n' "$label" "${got:-unreadable}" "$want" >&2; return
+  fi
+  md5sum "$path" | cut -d' ' -f1
+}
+
 # --- scheduler ---------------------------------------------------------------
 sched_dump() { sudo -n cat /sys/kernel/debug/amvx_dev0/sched; }
 sched_counts() {
@@ -150,14 +167,18 @@ vpu_freq() { [ -n "$VPU_DF" ] && cat "$VPU_DF/cur_freq" 2>/dev/null || printf --
 # very wall times it annotates, which is why the interval is 1 s and not less.
 SAMPLER_MAX=${SAMPLER_MAX:-30}
 SAMPLER_PID=
+# Residency per OPP, in ms, straight from the governor. A min..max over a handful
+# of samples cannot say how long the clock spent low; this can.
+vpu_trans() { [ -n "$VPU_DF" ] && tr -s ' ' <"$VPU_DF/trans_stat" | grep -E '^ *[0-9]+:' ; }
 sampler_start() {
   : >"$WORK/env.samples"
   # BOUNDED, not `while :`. An unbounded loop that relies on being killed
   # leaks: a sampler outlived the script in testing and wrote to a directory
   # cleanup had already removed. The bound is the guarantee; the kill below is
   # only an optimisation.
-  ( for _ in $(seq "$SAMPLER_MAX"); do
-      printf '%s %s %s\n' "$(hot)" "$(vpu_freq)" "$(cpufreq_all)" >>"$WORK/env.samples" 2>/dev/null || exit 0
+  ( for i in $(seq "$SAMPLER_MAX"); do
+      printf 't=%s %s %s %s\n' "$i" "$(hot)" "$(vpu_freq)" "$(cpufreq_all)" \
+        >>"$WORK/env.samples" 2>/dev/null || exit 0
       sleep 1
     done ) & SAMPLER_PID=$!
 }
@@ -171,11 +192,13 @@ sampler_stop_report() {
   local n hot_max vpu_min vpu_max cpu_max
   if [ ! -s "$WORK/env.samples" ]; then printf 'NO-SAMPLES'; return; fi
   n=$(wc -l <"$WORK/env.samples")
-  hot_max=$(awk '{split($1,a,"@"); if (a[1]+0>m){m=a[1]+0; z=a[2]}} END{printf "%s@%s", m, z}' "$WORK/env.samples")
-  vpu_min=$(awk '{if ($2!="-" && ($2+0<m || m==0)) m=$2+0} END{print m+0}' "$WORK/env.samples")
-  vpu_max=$(awk '{if ($2!="-" && $2+0>m) m=$2+0} END{print m+0}' "$WORK/env.samples")
-  cpu_max=$(awk '{for(i=3;i<=NF;i++){split($i,b,"="); if (b[2]+0>m) m=b[2]+0}} END{print m+0}' "$WORK/env.samples")
-  printf 'n=%s hot_max=%s vpu_khz=%s..%s cpu_khz_max=%s' "$n" "$hot_max" "$vpu_min" "$vpu_max" "$cpu_max"
+  hot_max=$(awk '{split($2,a,"@"); if (a[1]+0>m){m=a[1]+0; z=a[2]}} END{printf "%s@%s", m, z}' "$WORK/env.samples")
+  vpu_min=$(awk '{if ($3!="-" && ($3+0<m || m==0)) m=$3+0} END{print m+0}' "$WORK/env.samples")
+  vpu_max=$(awk '{if ($3!="-" && $3+0>m) m=$3+0} END{print m+0}' "$WORK/env.samples")
+  cpu_max=$(awk '{for(i=4;i<=NF;i++){split($i,b,"="); if (b[2]+0>m) m=b[2]+0}} END{print m+0}' "$WORK/env.samples")
+  printf 'n=%s hot_max=%s vpu_hz=%s..%s cpu_khz_max=%s | series: %s' \
+    "$n" "$hot_max" "$vpu_min" "$vpu_max" "$cpu_max" \
+    "$(awk '{printf "%s@%s ", $3, $2}' "$WORK/env.samples" | sed 's/ $//')"
 }
 
 # Quiet check. NOT `pgrep -f`: that matches against the full command line, so
@@ -184,7 +207,10 @@ sampler_stop_report() {
 # neither this harness nor the grep can appear in its own count. The node-holder
 # check is the independent half: a client that has the device open is what
 # actually perturbs a measurement.
-vpu_clients() { ps -eo comm | grep -cE '^(mvx_encoder|mvx_decoder|gst-launch)'; }
+vpu_clients() {
+  command -v ps >/dev/null 2>&1 || { printf 'TOOL-MISSING(ps)'; return; }
+  ps -eo comm | grep -cE '^(mvx_encoder|mvx_decoder|gst-launch)'
+}
 # An empty field cannot distinguish "ran, found nothing" from "did not run", so
 # the absence is printed as a word. A pipeline into `sed 's/^$/none/'` does NOT
 # do this: with no holders `fuser` emits no newline, so sed has no line to
@@ -206,6 +232,17 @@ printf 'kernel.panic (set by this harness, was %s): %s\n' "$PANIC_WAS" "$(sysctl
 printf 'panic_on_oops: %s  panic_on_warn: %s\n' \
   "$(sysctl -n kernel.panic_on_oops)" "$(sysctl -n kernel.panic_on_warn)"
 printf 'driver packages: '; dpkg-query -W -f='${Package} ${Version}; ' cix-vpu-driver cix-isp-driver-v4l2 cix-vpu-test 2>&1; echo
+# The NPU shares memory bandwidth, CMA and power with the VPU, and §1 defers that
+# interaction -- which means it must be observed absent, not assumed. An earlier
+# run recorded only the VPU packages, so concurrent NPU work was invisible to it.
+printf 'NPU packages (out of scope, recorded because it is a live variable): '
+dpkg-query -W -f='${Package} ${Version}; ' 'cix-npu*' 2>/dev/null; echo
+printf 'aipu refcount at start: %s   holders of /dev/aipu*: %s\n' \
+  "$(awk '$1=="aipu"{print $3}' /proc/modules 2>/dev/null || echo absent)" \
+  "$(sudo -n fuser /dev/aipu* 2>&1 | tr -s ' \n' ' ' | sed 's/^ *//;s/ *$//' || true)"
+# No argv-based process count here: a grep over command lines matches the shell
+# that runs it, which made this field report 3 on an idle NPU. The refcount and
+# the device holders above answer the question and cannot self-match.
 for p in cix-vpu-driver cix-isp-driver-v4l2; do
   out=$(sudo -n dpkg -V "$p" 2>&1); printf 'dpkg -V %s: %s\n' "$p" "${out:-clean}"
 done
@@ -267,8 +304,8 @@ done
 sec "E3 v4l2h265dec SOURCE-PAD CAPS, whole templates"
 # Count every `format:` field, not only brace-enclosed sets, and count
 # occurrences rather than lines -- `grep -c 'format: {'` supports neither.
-printf 'format_field_occurrences (all forms): %s\n' \
-  "$(gst-inspect-1.0 v4l2h265dec 2>/dev/null | grep -oE '[[:alnum:]]*format: ' | grep -c 'format: ')"
+printf 'bare format: fields (excluding stream-format:): %s\n' \
+  "$(gst-inspect-1.0 v4l2h265dec 2>/dev/null | grep -oE '(^|[^-[:alnum:]])format: ' | grep -c .)"
 printf 'brace-form format sets: %s\n' \
   "$(gst-inspect-1.0 v4l2h265dec 2>/dev/null | grep -oE 'format: \{' | grep -c .)"
 printf -- '--- SRC template, whole:\n'
@@ -285,7 +322,7 @@ for n in 0 1; do
   for q in --get-fmt-video --get-fmt-video-out; do
     for i in 1 2 3; do
       printf '/dev/video%s %-20s open %s: %s\n' "$n" "$q" "$i" \
-        "$(v4l2-ctl -d /dev/video$n $q 2>/dev/null | awk '/Width\/Height|Pixel Format|Number of planes/{printf "%s ", $2$3$4}')"
+        "$(v4l2-ctl -d /dev/video$n $q 2>/dev/null | awk -F': *' '/Width\/Height|Pixel Format|Number of planes/{gsub(/^ +| +$/,"",$2); printf "%s=%s ", ($1 ~ /Width/ ? "wh" : ($1 ~ /Pixel/ ? "fmt" : "planes")), $2}')"
     done
   done
 done
@@ -324,13 +361,18 @@ DEC60_REF=$(validate_ref  "$WORK/s60.yuv"  $((60*FRAME_BYTES))  'decode 60f ref'
 DEC300_REF=$(validate_ref "$WORK/s300.yuv" $((300*FRAME_BYTES)) 'decode 300f ref')
 $E -i yuv420 -o h264 -f raw -w 1920 -h 1080 --dev /dev/video1 "$WORK/s60.yuv"  "$WORK/encref60.h264"  >/dev/null 2>&1
 $E -i yuv420 -o h264 -f raw -w 1920 -h 1080 --dev /dev/video1 "$WORK/s300.yuv" "$WORK/encref300.h264" >/dev/null 2>&1
-ENC60_REF=$(validate_ref  "$WORK/encref60.h264"  any 'encode 60f ref')
-ENC300_REF=$(validate_ref "$WORK/encref300.h264" any 'encode 300f ref')
+ENC60_REF=$(validate_ref_frames  "$WORK/encref60.h264"   60 'encode 60f ref')
+ENC300_REF=$(validate_ref_frames "$WORK/encref300.h264" 300 'encode 300f ref')
 printf -- '--- sequential single-session references, validated:\n'
 printf '    decode  60f: %s bytes  md5=%s\n' "$(stat -c%s "$WORK/s60.yuv")"  "$DEC60_REF"
 printf '    decode 300f: %s bytes  md5=%s\n' "$(stat -c%s "$WORK/s300.yuv")" "$DEC300_REF"
-printf '    encode  60f: %s bytes  md5=%s\n' "$(stat -c%s "$WORK/encref60.h264")"  "$ENC60_REF"
-printf '    encode 300f: %s bytes  md5=%s\n' "$(stat -c%s "$WORK/encref300.h264")" "$ENC300_REF"
+for r in encref60 encref300; do
+  printf '    %s: %s bytes  ffprobe_frames=%s  mean_bitrate=%s\n' "$r" "$(stat -c%s "$WORK/$r.h264")" \
+    "$(ffprobe -v error -f h264 -select_streams v:0 -count_frames -show_entries stream=nb_read_frames -of csv=p=0 "$WORK/$r.h264" 2>/dev/null)" \
+    "$(awk -v b="$(stat -c%s "$WORK/$r.h264")" -v f="${r#encref}" 'BEGIN{printf "%.2f Mbps", b*8/(f/30)/1e6}')"
+done
+printf '    encode  60f md5=%s\n' "$ENC60_REF"
+printf '    encode 300f md5=%s\n' "$ENC300_REF"
 for r in "$DEC60_REF" "$DEC300_REF" "$ENC60_REF" "$ENC300_REF"; do
   [ "$r" = INVALID ] && printf '!!! a reference is INVALID -- every digest_match against it reports REF-INVALID\n'
 done
@@ -376,15 +418,17 @@ sec "E8 DECODE CONCURRENCY at 60-frame sessions, digest-checked at every N"
 printf 'reference: %s   NOTE: 60-frame sessions, so per-process startup is a\n' "$DEC60_REF"
 printf 'large share of each wall time. This section bounds concurrency and\n'
 printf 'correctness; it does NOT locate a decode rate. E8b does that.\n'
-printf 'N  digest_match  wall_s  aggregate_fps  bytes_written\n'
+printf 'N  rep  digest_match  wall_s  aggregate_fps  bytes_written\n'
 for N in 1 2 4 8 16; do
-  rm -f "$WORK"/d*.yuv
-  S=$(date +%s.%N)
-  for i in $(seq "$N"); do ( $D -i hevc -f raw --dev /dev/video0 "$WORK/s60.265" "$WORK/d$i.yuv" >/dev/null 2>&1 ) & done
-  wait
-  W=$(echo "$(date +%s.%N) - $S" | bc)
-  printf '%-2s %-13s %-7s %-14s %s\n' "$N" "$(digest_match "$WORK/d*.yuv" "$DEC60_REF")" \
-    "$(printf '%.3f' "$W")" "$(echo "scale=1; $N*60/$W" | bc)" "$((N*60*FRAME_BYTES))"
+  for r in $(seq "$ENC_REPS"); do
+    rm -f "$WORK"/d*.yuv
+    S=$(date +%s.%N)
+    for i in $(seq "$N"); do ( $D -i hevc -f raw --dev /dev/video0 "$WORK/s60.265" "$WORK/d$i.yuv" >/dev/null 2>&1 ) & done
+    wait
+    W=$(echo "$(date +%s.%N) - $S" | bc)
+    printf '%-2s %-4s %-13s %-7s %-14s %s\n' "$N" "$r" "$(digest_match "$WORK/d*.yuv" "$DEC60_REF")" \
+      "$(printf '%.3f' "$W")" "$(echo "scale=1; $N*60/$W" | bc)" "$((N*60*FRAME_BYTES))"
+  done
 done
 rm -f "$WORK"/d*.yuv
 
@@ -447,11 +491,39 @@ for L in 4 8; do
 done
 rm -f "$WORK"/bd*.yuv "$WORK"/be*.h264
 
+printf '\n--- the same comparison at 300 frames per leg, 4 per leg only ---\n'
+printf 'The 60-frame block above is startup-dominated: a 60-frame decode leg runs\n'
+printf 'well below the rate E8b measures at 300 frames, so part of any sub-additive\n'
+printf 'result there is the two legs overlapping fixed cost rather than sharing the\n'
+printf 'codec. This block amortises that. Capped at 4 per leg because each decode\n'
+printf 'session writes 933 MB and 8 per leg would be I/O-bound.\n'
+printf 'per_leg  mix            rep  wall_s  dec_digest  enc_digest  bytes_written\n'
+for L in 4; do
+  for mix in "$L 0" "$L $L" "0 $L"; do
+    set -- $mix; ND=$1; NE=$2
+    for r in $(seq "$ENC_REPS"); do
+      rm -f "$WORK"/BD*.yuv "$WORK"/BE*.h264
+      S=$(date +%s.%N)
+      [ "$ND" -gt 0 ] && for i in $(seq "$ND"); do ( $D -i hevc -f raw --dev /dev/video0 "$WORK/s300.265" "$WORK/BD$i.yuv" >/dev/null 2>&1 ) & done
+      [ "$NE" -gt 0 ] && for i in $(seq "$NE"); do ( $E -i yuv420 -o h264 -f raw -w 1920 -h 1080 --dev /dev/video1 "$WORK/s300.yuv" "$WORK/BE$i.h264" >/dev/null 2>&1 ) & done
+      wait
+      W=$(echo "$(date +%s.%N) - $S" | bc)
+      printf '%-8s %-14s %-4s %-7s %-11s %-11s %s\n' "$L" "${ND}dec+${NE}enc" "$r" "$(printf '%.3f' "$W")" \
+        "$( [ "$ND" -gt 0 ] && digest_match "$WORK/BD*.yuv" "$DEC300_REF" || echo - )" \
+        "$( [ "$NE" -gt 0 ] && digest_match "$WORK/BE*.h264" "$ENC300_REF" || echo - )" \
+        "$((ND*300*FRAME_BYTES))"
+    done
+  done
+done
+rm -f "$WORK"/BD*.yuv "$WORK"/BE*.h264
+
 sec "E11 SOAK, ${SOAK_N} encode sessions for ${SOAK_SECONDS}s, digest-checked per iteration"
-printf 'Environment is sampled by a background sampler DURING each burst, every\n'
-printf '0.4 s, across every thermal zone, every cpufreq policy and the VPU own\n'
-printf 'devfreq clock. An earlier pass read cpu0 and zone0 AFTER each burst,\n'
-printf 'during the md5 pass, with the VPU idle.\n'
+printf 'Environment is sampled once a second by a background sampler started AFTER\n'
+printf 'the sessions are forked, so no sample precedes the load -- an earlier pass\n'
+printf 'started it first, which put one pre-ramp reading in every iteration and\n'
+printf 'made a min..max indistinguishable from an idle instant. devfreq residency\n'
+printf 'per OPP is reported as a delta across each burst, which a min..max cannot\n'
+printf 'give: it says how LONG the clock was low, not merely that it was seen low.\n'
 printf 'VPU devfreq domain: %s  governor: %s\n' "${VPU_DF:-NOT RESOLVED}" \
   "$( [ -n "$VPU_DF" ] && cat "$VPU_DF/governor" || echo - )"
 printf 'disable_dfs: %s  (N means the driver DFS is enabled)\n' "$(sudo -n cat /sys/module/amvx/parameters/disable_dfs)"
@@ -462,22 +534,28 @@ printf 'iter  wall_s  aggregate_fps  streams  digest_match  env_during_burst\n'
 END=$(( $(date +%s) + SOAK_SECONDS )); it=0
 while [ "$(date +%s)" -lt "$END" ]; do
   it=$((it+1)); rm -f "$WORK"/k*.h264
-  sampler_start
+  vpu_trans >"$WORK/trans.before"
   S=$(date +%s.%N)
   # Wait on the encoder PIDs explicitly. A bare `wait` waits for EVERY
-  # background child, and the sampler started above never exits -- which
+  # background child, and the sampler never exits on its own schedule -- which
   # deadlocks iteration 1 and leaves this table empty.
   kpids=()
   for i in $(seq "$SOAK_N"); do
     ( $E -i yuv420 -o h264 -f raw -w 1920 -h 1080 --dev /dev/video1 "$WORK/s300.yuv" "$WORK/k$i.h264" >/dev/null 2>&1 ) &
     kpids+=("$!")
   done
+  sampler_start          # AFTER the forks: every sample is then under load
   wait "${kpids[@]}"
+  vpu_trans >"$WORK/trans.after"
   W=$(echo "$(date +%s.%N) - $S" | bc)
   ENVR=$(sampler_stop_report)
+  TRANSD=$(join -j1 -o 1.1,1.2,2.2 \
+             <(awk '{gsub(/:/,"",$1); print $1, $NF}' "$WORK/trans.before" | sort -k1,1) \
+             <(awk '{gsub(/:/,"",$1); print $1, $NF}' "$WORK/trans.after"  | sort -k1,1) 2>/dev/null \
+           | awk '$3-$2 > 0 {printf "%sHz:+%sms ", $1, $3-$2}')
   printf '%-5s %-7s %-14s %-8s %-13s %s\n' "$it" "$(printf '%.3f' "$W")" \
     "$(echo "scale=1; $SOAK_N*300/$W" | bc)" "$(echo "scale=2; $SOAK_N*300/$W/30" | bc)" \
-    "$(digest_match "$WORK/k*.h264" "$ENC300_REF")" "$ENVR"
+    "$(digest_match "$WORK/k*.h264" "$ENC300_REF")" "$ENVR | residency: ${TRANSD:-none}"
 done
 rm -f "$WORK"/k*.h264
 printf 'measured window total: see wall_s column; loop budget was %ss\n' "$SOAK_SECONDS"
@@ -533,17 +611,31 @@ grep -oE "not-negotiated.{0,60}|Internal data stream error.{0,40}" "$WORK/gst-ra
 printf 'videotestsrc reference usable for a concurrent sweep: %s\n' "$GREF_OK"
 
 sec "E14 PROVENANCE, each filter counted separately"
-printf 'dpkg.log files present: %s\n' "$(ls /var/log/dpkg.log* | tr '\n' ' ')"
+# EVERY rotation, not just the live file. A run on 2026-12-01 found dpkg.log
+# freshly rotated and empty, so every count in this section read 0 and the
+# window the claims rest on had silently moved into dpkg.log.1.
+DPKG_ALL=$WORK/dpkg.all
+cat /var/log/dpkg.log.*.gz 2>/dev/null | zcat 2>/dev/null >"$DPKG_ALL" || :
+cat /var/log/dpkg.log.1 /var/log/dpkg.log 2>/dev/null >>"$DPKG_ALL"
+printf 'dpkg.log files present: %s\n' "$(ls /var/log/dpkg.log* 2>/dev/null | tr '\n' ' ')"
+for f in /var/log/dpkg.log /var/log/dpkg.log.1; do
+  [ -s "$f" ] && printf '  %-22s %s lines  %s .. %s\n' "$f" "$(wc -l <"$f")" \
+    "$(head -1 "$f" | cut -d' ' -f1-2)" "$(tail -1 "$f" | cut -d' ' -f1-2)" \
+    || printf '  %-22s EMPTY\n' "$f"
+done
+# The coverage bound: a window cannot be claimed earlier than the evidence starts.
+printf 'EARLIEST record across all rotations: %s\n' "$(head -1 "$DPKG_ALL" | cut -d' ' -f1-2)"
+printf 'LATEST   record across all rotations: %s\n' "$(tail -1 "$DPKG_ALL" | cut -d' ' -f1-2)"
 printf 'install+upgrade events from 2026-11-10, by date:\n'
-awk '$1>="2026-11-10"' /var/log/dpkg.log | grep -E ' (install|upgrade) ' | awk '{print $1}' | uniq -c | sed 's/^/    /'
+awk '$1>="2026-11-10"' "$DPKG_ALL" | grep -E ' (install|upgrade) ' | awk '{print $1}' | uniq -c | sed 's/^/    /'
 for pat in gstreamer libv4l v4l-utils; do
   printf -- '--- %s events in that window (count then lines):\n' "$pat"
-  awk '$1>="2026-11-10"' /var/log/dpkg.log | grep -E ' (install|upgrade) ' | grep -ic "$pat" | sed 's/^/    count=/'
-  awk '$1>="2026-11-10"' /var/log/dpkg.log | grep -E ' (install|upgrade) ' \
+  awk '$1>="2026-11-10"' "$DPKG_ALL" | grep -E ' (install|upgrade) ' | grep -ic "$pat" | sed 's/^/    count=/'
+  awk '$1>="2026-11-10"' "$DPKG_ALL" | grep -E ' (install|upgrade) ' \
     | grep -i "$pat" | awk '{print "   ", $1, $3, $4, $5, $6}'
 done
 printf 'cix driver package events in that window:\n'
-awk '$1>="2026-11-10"' /var/log/dpkg.log | grep -E ' (install|upgrade) ' \
+awk '$1>="2026-11-10"' "$DPKG_ALL" | grep -E ' (install|upgrade) ' \
   | grep -iE 'cix-vpu|cix-isp|cix-npu' | awk '{print "   ", $1, $3, $4, $5, $6}'
 
 sec "E15 VA-API SURFACES, wide search with unreadable paths recorded"
@@ -554,17 +646,42 @@ sudo -n find /usr /opt /usr/local -name '*_drv_video.so*' -print 2>"$WORK/find.e
 printf 'paths find could not read: %s\n' "$(wc -l <"$WORK/find.err")"
 sed 's/^/    /' "$WORK/find.err"
 printf 'LIBVA_DRIVERS_PATH in this harness shell: %s\n' "${LIBVA_DRIVERS_PATH:-<unset>}"
-printf 'LIBVA_DRIVERS_PATH defined in any system environment file:\n'
-grep -rsn 'LIBVA_DRIVERS_PATH' /etc/environment /etc/profile /etc/profile.d/ /etc/default/ \
-  /etc/X11/Xsession.d/ 2>/dev/null | sed 's/^/    /' || printf '    none\n'
+printf 'LIBVA_DRIVERS_PATH anywhere under /etc (recursive, not a fixed path list):\n'
+libva_hits=$(sudo -n grep -rsn 'LIBVA_DRIVERS_PATH' /etc 2>/dev/null)
+printf '%s\n' "${libva_hits:-    none}"
 printf 'GStreamer VA elements: %s   omx plugins: %s\n' \
   "$(gst-inspect-1.0 2>/dev/null | grep -ciE 'vaapi|^va:')" \
   "$(gst-inspect-1.0 2>/dev/null | grep -ci omx)"
+
+sec "E16 EVIDENCE BUNDLE"
+# The log summarises inputs that rotate, age out of the journal, or die with
+# $WORK. Archive them beside it so a claim stays checkable after the source is
+# gone -- which already happened once, to the dpkg window.
+BUNDLE=${BUNDLE:-/tmp/vpu-evidence-bundle.$$.tar.gz}
+B=$WORK/bundle; mkdir -p "$B"
+cp "$DPKG_ALL" "$B/dpkg-all-rotations.log" 2>/dev/null || :
+cp "$WORK"/g[0-9].log "$B/" 2>/dev/null || :
+cp "$WORK/gdbg.log" "$B/" 2>/dev/null || :
+cp "$WORK"/gst-*.log "$B/" 2>/dev/null || :
+gst-inspect-1.0 v4l2h265dec >"$B/gst-inspect-v4l2h265dec.txt" 2>&1 || :
+sudo -n journalctl -k --no-pager >"$B/kernel-journal-thisboot.log" 2>/dev/null || :
+for n in 0 1; do
+  v4l2-ctl -d /dev/video$n --list-formats     >"$B/v4l2-formats-video$n-capture.txt" 2>&1 || :
+  v4l2-ctl -d /dev/video$n --list-formats-out >"$B/v4l2-formats-video$n-output.txt"  2>&1 || :
+done
+tar -czf "$BUNDLE" -C "$B" . 2>/dev/null && \
+  printf 'bundle: %s  %s bytes  md5=%s\n' "$BUNDLE" "$(stat -c%s "$BUNDLE")" "$(md5sum "$BUNDLE" | cut -d' ' -f1)"
+printf 'bundle contents:\n'; tar -tzf "$BUNDLE" 2>/dev/null | sed 's/^/    /'
 
 sec "E16 CLOSE"
 printf 'board_clock: %s\n' "$(date -Is)"
 printf 'kernel.panic restored to: %s on exit\n' "$PANIC_WAS"
 printf 'vpu_clients_at_end: %s\n' "$(vpu_clients)"
 printf 'holders on /dev/video0 and /dev/video1 at end: %s\n' "$(node_holders)"
+printf 'aipu refcount at end: %s   holders of /dev/aipu*: %s\n' \
+  "$(awk '$1=="aipu"{print $3}' /proc/modules 2>/dev/null || echo absent)" \
+  "$(sudo -n fuser /dev/aipu* 2>&1 | tr -s ' \n' ' ' | sed 's/^ *//;s/ *$//' || true)"
+printf 'aipu unload events in this run (0 expected; non-zero invalidates the run): %s\n' \
+  "$(sudo -n dmesg | grep -ci 'aipu_platform_driver_exit\|sky1_npu_remove' || true)"
 printf 'hottest zone at close: %s\n' "$(hot)"
 printf 'VPU clock at close: %s\n' "$(vpu_freq)"
