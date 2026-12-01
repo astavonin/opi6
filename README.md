@@ -174,6 +174,9 @@ sudo e2fsck -fy /dev/sdX2
 | root in `fstab` with `passno=1` | no boot-time fsck runs at all — the vendor fstab has no root line |
 | `fsck.repair=yes` on the kernel line | a dirty filesystem drops to an emergency shell, which on a headless board is a dead box |
 | RAM-log disabled, persistent journal | crash logs are lost, which is exactly when you need them (see below) |
+| `kernel.panic=10` | **not applied by `make-headless.sh` yet.** The default is `0`, so a panic hangs instead of rebooting, and nothing under `/etc/sysctl.d`, `/usr/lib/sysctl.d`, `/run/sysctl.d` or the kernel command line sets it. On a board reached only over WiFi, whose BIOS `Restore AC Power Loss` is `Power Off`, that is a trip to the button. A runtime `sysctl -w` is lost on reboot |
+
+**Do not `rmmod aipu`.** On the zv3 DKMS build (`cix-npu-driver-dkms 6.2.0-1+zv3.1`) the unload path calls `dev_pm_opp_remove_table()` on a device with no OPP table, warns at `drivers/opp/core.c:3143`, and the machine then goes down. Measured 2026-11-26: it took the board with it and auto-rebooted only because `kernel.panic=10` happened to be set at the time. The causal chain is **not** established — `panic_on_warn` reads `0`, so the warning alone cannot be what halted it, and the grep used at the time excluded whatever ran between the warning and `SMP: stopping secondary CPUs`. Earlier `rmmod`/`modprobe` cycles survived, each logging `Failed to lookup genpd:3:14260000.aipu debugfs directory`, so it is intermittent rather than certain. Consequence: the NPU driver cannot be unloaded to isolate it as a variable, which blocks A/B testing the ISP path against it.
 
 ### Logs survive a crash
 
