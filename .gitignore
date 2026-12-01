@@ -2,3 +2,6 @@
 *.img.xz
 *.deb
 *.log
+
+# Evidence logs behind published measurements are tracked deliberately.
+!scripts/board/logs/*.log
