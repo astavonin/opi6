@@ -169,7 +169,25 @@ SAMPLER_MAX=${SAMPLER_MAX:-30}
 SAMPLER_PID=
 # Residency per OPP, in ms, straight from the governor. A min..max over a handful
 # of samples cannot say how long the clock spent low; this can.
-vpu_trans() { [ -n "$VPU_DF" ] && tr -s ' ' <"$VPU_DF/trans_stat" | grep -E '^ *[0-9]+:' ; }
+# devfreq prefixes the CURRENT OPP's row with '*'. A filter anchored on digits
+# drops it, and since the VPU is idle at its floor between bursts, that silently
+# excluded 150 MHz -- and 300 MHz -- from every residency delta. A claim that the
+# clock did not drop was then read off a measurement that could not see the floor
+# it drops to. Strip the star before filtering.
+vpu_trans() {
+  [ -n "$VPU_DF" ] || return
+  sed 's/^\*/ /' "$VPU_DF/trans_stat" | tr -s ' ' | grep -E '^ *[0-9]+:'
+}
+# Residency delta between $WORK/t.before and $WORK/t.after, lowest OPP first.
+# This is what distinguishes a clock drop from an unexplained stall.
+trans_delta() {
+  [ -s "$WORK/t.before" ] && [ -s "$WORK/t.after" ] || { printf 'no-trans'; return; }
+  join -j1 -o 1.1,1.2,2.2 \
+    <(awk '{gsub(/:/,"",$1); print $1, $NF}' "$WORK/t.before" | sort -k1,1) \
+    <(awk '{gsub(/:/,"",$1); print $1, $NF}' "$WORK/t.after"  | sort -k1,1) 2>/dev/null \
+  | awk '$3-$2 > 0 {printf "%sHz:+%sms ", $1, $3-$2}' | sed 's/ $//'
+  :
+}
 sampler_start() {
   : >"$WORK/env.samples"
   # BOUNDED, not `while :`. An unbounded loop that relies on being killed
@@ -453,16 +471,19 @@ rm -f "$WORK"/D*.yuv
 sec "E9 ENCODE SWEEP at 300-frame sessions, ${ENC_REPS} repetitions per N"
 printf 'reference: %s   Every N is measured %s times: a single draw cannot be\n' "$ENC300_REF" "$ENC_REPS"
 printf 'told apart from this harness own spread, which E11 measures directly.\n'
-printf 'N  rep  digest_match  wall_s  aggregate_fps  streams_at_1080p30\n'
+printf 'N  rep  digest_match  wall_s  aggregate_fps  streams  residency_delta\n'
 for N in 1 2 4 6 8 12 16 20 24; do
   for r in $(seq "$ENC_REPS"); do
     rm -f "$WORK"/e*.h264
+    vpu_trans >"$WORK/t.before"
     S=$(date +%s.%N)
     for i in $(seq "$N"); do ( $E -i yuv420 -o h264 -f raw -w 1920 -h 1080 --dev /dev/video1 "$WORK/s300.yuv" "$WORK/e$i.h264" >/dev/null 2>&1 ) & done
     wait
     W=$(echo "$(date +%s.%N) - $S" | bc)
-    printf '%-2s %-4s %-13s %-7s %-14s %s\n' "$N" "$r" "$(digest_match "$WORK/e*.h264" "$ENC300_REF")" \
-      "$(printf '%.3f' "$W")" "$(echo "scale=1; $N*300/$W" | bc)" "$(echo "scale=2; $N*300/$W/30" | bc)"
+    vpu_trans >"$WORK/t.after"
+    printf '%-2s %-4s %-13s %-7s %-14s %-8s %s\n' "$N" "$r" "$(digest_match "$WORK/e*.h264" "$ENC300_REF")" \
+      "$(printf '%.3f' "$W")" "$(echo "scale=1; $N*300/$W" | bc)" "$(echo "scale=2; $N*300/$W/30" | bc)" \
+      "$(trans_delta)"
   done
 done
 rm -f "$WORK"/e*.h264
@@ -653,11 +674,15 @@ printf 'GStreamer VA elements: %s   omx plugins: %s\n' \
   "$(gst-inspect-1.0 2>/dev/null | grep -ciE 'vaapi|^va:')" \
   "$(gst-inspect-1.0 2>/dev/null | grep -ci omx)"
 
-sec "E16 EVIDENCE BUNDLE"
+sec "E17 EVIDENCE BUNDLE"
 # The log summarises inputs that rotate, age out of the journal, or die with
 # $WORK. Archive them beside it so a claim stays checkable after the source is
 # gone -- which already happened once, to the dpkg window.
-BUNDLE=${BUNDLE:-/tmp/vpu-evidence-bundle.$$.tar.gz}
+# NOT /tmp: this bundle exists because evidence was lost to /tmp, and a default
+# that lands there would be destroyed by the same reboot. Written next to the run
+# log so the pair is committable together.
+BUNDLE=${BUNDLE:-/tmp/vpu-evidence-bundle-$(date -u +%Y-%m-%dT%H%M%SZ).tar.gz}
+printf 'bundle destination: %s  (collect with scp; commit beside the run log)\n' "$BUNDLE"
 B=$WORK/bundle; mkdir -p "$B"
 cp "$DPKG_ALL" "$B/dpkg-all-rotations.log" 2>/dev/null || :
 cp "$WORK"/g[0-9].log "$B/" 2>/dev/null || :

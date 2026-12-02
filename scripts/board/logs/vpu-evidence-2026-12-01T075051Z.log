@@ -1,0 +1,580 @@
+
+===== E1 ENVIRONMENT =====
+board_clock: 2026-12-01T07:50:51+00:00
+kernel: 6.6.89-cix
+uptime: up 8 minutes
+loadavg: 2.13 1.53 0.80
+vpu_clients_before_start: 0
+holders on /dev/video0 and /dev/video1 before start: none
+kernel.panic (set by this harness, was 0): 10
+panic_on_oops: 1  panic_on_warn: 0
+driver packages: cix-isp-driver-v4l2 1.0.0+2503.orangepi; cix-vpu-driver 1.0.0+2503.orangepi; cix-vpu-test 1.0.0; 
+NPU packages (out of scope, recorded because it is a live variable): cix-npu-driver 1.0.0+2503.orangepi; cix-npu-driver-dkms 6.2.0-1+zv3.2; cix-npu-onnxruntime 1.1.0; 
+aipu refcount at start: 0   holders of /dev/aipu*: 
+dpkg -V cix-vpu-driver: clean
+dpkg -V cix-isp-driver-v4l2: clean
+cma cmdline: cma=640M
+CmaTotal:         655360 kB
+CmaFree:          642928 kB
+MemTotal: 15985044  nproc: 12
+free space on /tmp/vpu-evidence.32775: 812G
+--- amvx module parameters, all of them:
+  bus_attributes = 51,34,51,51
+  busctrl_ref = 0
+  busctrl_split = 2
+  disable_dfs = N
+  enable_buffer_dump = N
+  fw_watchdog_timeout = 0
+  hw_ncores = 4
+  session_watchdog_timeout = 100
+  wait_pending_timeout = 3000
+  wait_scheduler_timeout = 1000
+--- hardware registers:
+HARDWARE_ID = 0x56648002
+NCORES = 0x00000004
+NLSID = 0x00000004
+CORELSID = 0x0000ffff
+SVNREV = 0xe0c1afe1
+--- driver probe line:
+MVX dev: Linlon v5276 identified. cores=4, nlsid=4, id=0.
+--- clock domains:
+  cpufreq policies: 5
+    policy0 cpus=[0 1] governor=schedutil cur=800000 min=800000
+    policy10 cpus=[10 11] governor=schedutil cur=800000 min=800000
+    policy2 cpus=[2 3 4 5] governor=schedutil cur=1238709 min=800000
+    policy6 cpus=[6 7] governor=schedutil cur=1456243 min=800000
+    policy8 cpus=[8 9] governor=schedutil cur=1374364 min=800000
+  devfreq domains:
+    CIXH3010:00 driver=amvx_dev governor=simple_ondemand cur_freq=150000000 min=150000000 max=1200000000
+    CIXH5000:00 driver=mali governor=simple_ondemand cur_freq=72000000 min=72000000 max=1000000000
+  VPU devfreq resolved to: /sys/class/devfreq/CIXH3010:00
+  amvx ACPI match: (not readable via sysfs)
+--- thermal zones, every zone with type and every trip:
+    thermal_zone0 type=acpitz temp=36000 trips={0:98000}
+    thermal_zone1 type=acpitz temp=36000 trips={0:98000}
+    thermal_zone10 type=acpitz temp=37000 trips={0:98000 1:85000 2:60000}
+    thermal_zone11 type=acpitz temp=39000 trips={0:98000}
+    thermal_zone12 type=acpitz temp=37000 trips={0:85000 1:70000}
+    thermal_zone2 type=acpitz temp=37000 trips={0:98000}
+    thermal_zone3 type=acpitz temp=38000 trips={0:98000}
+    thermal_zone4 type=acpitz temp=39000 trips={0:98000}
+    thermal_zone5 type=acpitz temp=37000 trips={0:98000}
+    thermal_zone6 type=acpitz temp=37000 trips={0:98000}
+    thermal_zone7 type=acpitz temp=40000 trips={0:98000 1:85000 2:60000}
+    thermal_zone8 type=acpitz temp=38000 trips={0:98000 1:85000 2:60000}
+    thermal_zone9 type=acpitz temp=38000 trips={0:98000 1:85000 2:60000}
+lowest trip point anywhere: 60000
+hottest zone right now: 39000@thermal_zone11
+
+===== E2 CODEC FORMAT ENUMERATION, both nodes both queues =====
+--- /dev/video0 CAPTURE:
+	[0]: 'Y0A8' (YUV420 AFBC 8 bit)
+	[1]: 'Y0AA' (YUV420 AFBC 10 bit)
+	[2]: 'Y2A8' (YUV422 AFBC 8 bit)
+	[3]: 'Y2AA' (YUV422 AFBC 10 bit)
+	[4]: 'YXA8' (GREY AFBC 8 bit)
+	[5]: 'YXAA' (GREY AFBC 10 bit)
+	[6]: 'NM12' (Y/UV 4:2:0 (N-C))
+	[7]: 'NV12' (Y/UV 4:2:0)
+	[8]: 'YM12' (Planar YUV 4:2:0 (N-C))
+	[9]: 'YU12' (Planar YUV 4:2:0)
+	[10]: 'NM21' (Y/VU 4:2:0 (N-C))
+	[11]: 'NV21' (Y/VU 4:2:0)
+	[12]: 'M010' (YUV 4:2:0 P010 (Microsoft forma)
+	[13]: 'P010' (10-bit Y/UV 4:2:0)
+	[14]: 'YUYV' (YUYV 4:2:2)
+	[15]: 'UYVY' (UYVY 4:2:2)
+	[16]: 'Y210' (10-bit YUYV Packed)
+	[17]: 'RGB3' (24-bit RGB 8-8-8)
+	[18]: 'RGBM' (24-bit RGB 8-8-8 3PLANNER)
+	[19]: 'GREY' (8-bit Greyscale)
+	[20]: 'Y10L' (10-bit GREY 16BIT LSB 1PLANNER)
+--- /dev/video0 OUTPUT:
+	[0]: 'H263' (H.263, compressed)
+	[1]: 'H264' (H.264, compressed)
+	[2]: 'HEVC' (HEVC, compressed)
+	[3]: 'MPG2' (MPEG-2 ES, compressed)
+	[4]: 'MPG4' (MPEG-4 Part 2 ES, compressed)
+	[5]: 'VP80' (VP8, compressed)
+	[6]: 'VP90' (VP9, compressed)
+	[7]: 'AV01' (AV1, compressed)
+	[8]: 'JPEG' (JFIF JPEG, compressed)
+	[9]: 'MJPG' (Motion-JPEG, compressed)
+--- /dev/video1 CAPTURE:
+	[0]: 'H264' (H.264, compressed)
+	[1]: 'HEVC' (HEVC, compressed)
+	[2]: 'VP80' (VP8, compressed)
+	[3]: 'VP90' (VP9, compressed)
+	[4]: 'JPEG' (JFIF JPEG, compressed)
+	[5]: 'MJPG' (Motion-JPEG, compressed)
+--- /dev/video1 OUTPUT:
+	[0]: 'Y0A8' (YUV420 AFBC 8 bit)
+	[1]: 'Y0AA' (YUV420 AFBC 10 bit)
+	[2]: 'Y2A8' (YUV422 AFBC 8 bit)
+	[3]: 'Y2AA' (YUV422 AFBC 10 bit)
+	[4]: 'NM12' (Y/UV 4:2:0 (N-C))
+	[5]: 'NV12' (Y/UV 4:2:0)
+	[6]: 'YM12' (Planar YUV 4:2:0 (N-C))
+	[7]: 'YU12' (Planar YUV 4:2:0)
+	[8]: 'NM21' (Y/VU 4:2:0 (N-C))
+	[9]: 'NV21' (Y/VU 4:2:0)
+	[10]: 'M010' (YUV 4:2:0 P010 (Microsoft forma)
+	[11]: 'P010' (10-bit Y/UV 4:2:0)
+	[12]: 'YUYV' (YUYV 4:2:2)
+	[13]: 'UYVY' (UYVY 4:2:2)
+	[14]: 'Y210' (10-bit YUYV Packed)
+	[15]: 'BA24' (32-bit ARGB 8-8-8-8)
+	[16]: 'RGB4' (32-bit A/XRGB 8-8-8-8)
+	[17]: 'RA24' (32-bit ABGR 8-8-8-8)
+	[18]: 'AB24' (32-bit RGBA 8-8-8-8)
+	[19]: 'AR24' (32-bit BGRA 8-8-8-8)
+	[20]: 'BGR4' (32-bit BGRA/X 8-8-8-8)
+	[21]: 'RGBM' (24-bit RGB 8-8-8 3PLANNER)
+	[22]: 'GREY' (8-bit Greyscale)
+	[23]: 'Y10L' (10-bit GREY 16BIT LSB 1PLANNER)
+--- raw / AFBC / compressed split, counted from the same enumeration:
+    /dev/video0 --list-formats     total=21 afbc=6 compressed_flag=0
+    /dev/video0 --list-formats-out total=10 afbc=0 compressed_flag=10
+    /dev/video1 --list-formats     total=6 afbc=0 compressed_flag=6
+    /dev/video1 --list-formats-out total=24 afbc=4 compressed_flag=0
+
+===== E3 v4l2h265dec SOURCE-PAD CAPS, whole templates =====
+bare format: fields (excluding stream-format:): 1
+brace-form format sets: 1
+--- SRC template, whole:
+      SRC template: 'src'
+        Availability: Always
+        Capabilities:
+          video/x-raw
+                     format: { (string)YUY2, (string)UYVY, (string)RGB, (string)GRAY8, (string)NV21, (string)I420, (string)NV12 }
+                      width: [ 1, 32768 ]
+                     height: [ 1, 32768 ]
+                  framerate: [ 0/1, 2147483647/1 ]
+    
+--- SINK template, whole:
+      SINK template: 'sink'
+        Availability: Always
+        Capabilities:
+          video/x-h265
+              stream-format: byte-stream
+                  alignment: au
+                    profile: { (string)main, (string)main-still-picture, (string)main-10 }
+      
+      SRC template: 'src'
+        Availability: Always
+        Capabilities:
+          video/x-raw
+                     format: { (string)YUY2, (string)UYVY, (string)RGB, (string)GRAY8, (string)NV21, (string)I420, (string)NV12 }
+                      width: [ 1, 32768 ]
+                     height: [ 1, 32768 ]
+                  framerate: [ 0/1, 2147483647/1 ]
+    
+element plugin and source module:
+      Filename                 /usr/lib/aarch64-linux-gnu/gstreamer-1.0/libgstvideo4linux2.so
+      Version                  1.24.2
+      Source module            gst-plugins-good
+owning package of that filename: gstreamer1.0-plugins-good:arm64: /usr/lib/aarch64-linux-gnu/gstreamer-1.0/libgstvideo4linux2.so
+
+===== E4 PER-OPEN FORMAT DEFAULT, both nodes, BOTH queues, three independent opens each =====
+/dev/video0 --get-fmt-video      open 1: wh=64/64 fmt='NM12' (Y/UV 4 planes=2 
+/dev/video0 --get-fmt-video      open 2: wh=64/64 fmt='NM12' (Y/UV 4 planes=2 
+/dev/video0 --get-fmt-video      open 3: wh=64/64 fmt='NM12' (Y/UV 4 planes=2 
+/dev/video0 --get-fmt-video-out  open 1: wh=64/64 fmt='NM12' planes=2 
+/dev/video0 --get-fmt-video-out  open 2: wh=64/64 fmt='NM12' planes=2 
+/dev/video0 --get-fmt-video-out  open 3: wh=64/64 fmt='NM12' planes=2 
+/dev/video1 --get-fmt-video      open 1: wh=64/64 fmt='NM12' planes=2 
+/dev/video1 --get-fmt-video      open 2: wh=64/64 fmt='NM12' planes=2 
+/dev/video1 --get-fmt-video      open 3: wh=64/64 fmt='NM12' planes=2 
+/dev/video1 --get-fmt-video-out  open 1: wh=64/64 fmt='NM12' (Y/UV 4 planes=2 
+/dev/video1 --get-fmt-video-out  open 2: wh=64/64 fmt='NM12' (Y/UV 4 planes=2 
+/dev/video1 --get-fmt-video-out  open 3: wh=64/64 fmt='NM12' (Y/UV 4 planes=2 
+
+===== E5 FIXTURES, characterised -- every frame count and digest the sweeps divide by =====
+source: /opt/video_h265.mp4  31462182 bytes  ffprobe(w,h,frames,rate)=1920,1080,30/1,300
+s60.265: 6120999 bytes  ffprobe(w,h,frames)=1920,1080,60  md5=542f1cc03d9af032da4748571bb2bebc
+s300.265: 31458882 bytes  ffprobe(w,h,frames)=1920,1080,300  md5=7e83fe84a1b3b16cc6a95b531a32f14f
+one 1080p NV12/I420 frame = 3110400 bytes
+s60.yuv: 186624000 bytes = 60 frames  md5=d13fc1f85897cf69d5369bfbfd2a3366  (decode attempts needed: 1)
+s300.yuv: 933120000 bytes = 300 frames  md5=f430ae4e6cf0d1ffe6a53cdd7bae03e0  (decode attempts needed: 1)
+--- sequential single-session references, validated:
+    decode  60f: 186624000 bytes  md5=d13fc1f85897cf69d5369bfbfd2a3366
+    decode 300f: 933120000 bytes  md5=f430ae4e6cf0d1ffe6a53cdd7bae03e0
+    encref60: 2137139 bytes  ffprobe_frames=60  mean_bitrate=8.55 Mbps
+    encref300: 10967028 bytes  ffprobe_frames=300  mean_bitrate=8.77 Mbps
+    encode  60f md5=b915b57e4b364b70577e1c81b22031db
+    encode 300f md5=d7f48af626bf85b4febecf1e6e1218a7
+
+===== E6 SCHEDULER AND THREADS AT IDLE, verbatim =====
+idle scheduled_client=0 pending_client=0 corelsid=0000ffff
+idle session_dir: exists entries=0
+idle kworker_mvx=4 clients=0 total_grep=4  [one ps snapshot]
+--- verbatim sched at idle:
+    Core LSID                     : 0000ffff
+    Job queue                     : 0f0f0f0f
+    
+    scheduled:
+       LSID                       : 0
+       LSID                       : 1
+       LSID                       : 2
+       LSID                       : 3
+    pending:
+--- unique mvx thread names at idle (cls, rtprio, comm):
+     TS      - kworker/R-mvx_s
+     TS      - kworker/u24:3-mvx_sched
+     TS      - kworker/u24:4-mvx_sched
+--- every mvx thread at idle, one line each, not de-duplicated:
+     TS      - kworker/u24:4-mvx_sched
+     TS      - kworker/R-mvx_s
+     TS      - kworker/R-mvx_s
+     TS      - kworker/u24:3-mvx_sched
+
+===== E7 SCHEDULER AND THREADS UNDER 8 ENCODE SESSIONS, verbatim =====
+load sample 1: scheduled_client=4 pending_client=4 corelsid=00000000
+load sample 1 session_dir: exists entries=8
+load sample 1 kworker_mvx=5 clients=8 total_grep=13  [one ps snapshot]
+load sample 2: scheduled_client=4 pending_client=4 corelsid=00002022
+load sample 2 session_dir: exists entries=8
+load sample 2 kworker_mvx=5 clients=8 total_grep=13  [one ps snapshot]
+load sample 3: scheduled_client=4 pending_client=4 corelsid=00002222
+load sample 3 session_dir: exists entries=8
+load sample 3 kworker_mvx=4 clients=8 total_grep=12  [one ps snapshot]
+--- verbatim sched AFTER sample 3 (a fourth CORELSID reading, in sequence):
+    Core LSID                     : 00003333
+    Job queue                     : 0f303231
+    
+    scheduled:
+       LSID                       : 0
+          Client session          : ffff7dba6fe54148
+          Dev session             : ffff7dba778d3288
+          MVX session             : ffff7dba6fe54138
+          IRQ host                : 0
+          IRQ MVE                 : 0
+       LSID                       : 1
+          Client session          : ffff7dba97fa0148
+          Dev session             : ffff7dba778d2f88
+          MVX session             : ffff7dba97fa0138
+          IRQ host                : 1
+          IRQ MVE                 : 0
+       LSID                       : 2
+          Client session          : ffff7dba78144148
+          Dev session             : ffff7dba778d3188
+          MVX session             : ffff7dba78144138
+          IRQ host                : 1
+          IRQ MVE                 : 0
+       LSID                       : 3
+          Client session          : ffff7dbabc4e4148
+          Dev session             : ffff7dba778d2e88
+          MVX session             : ffff7dbabc4e4138
+          IRQ host                : 0
+          IRQ MVE                 : 0
+    pending:
+       0                          : 
+          Client session          : ffff7dba67620148
+          Dev session             : ffff7dba778d3488
+          MVX session             : ffff7dba67620138
+       1                          : 
+          Client session          : ffff7dba3f900148
+          Dev session             : ffff7dba364d1e88
+          MVX session             : ffff7dba3f900138
+       2                          : 
+          Client session          : ffff7dba78228148
+          Dev session             : ffff7dba779ad888
+          MVX session             : ffff7dba78228138
+       3                          : 
+          Client session          : ffff7dba8dc9c148
+          Dev session             : ffff7dba779ad788
+          MVX session             : ffff7dba8dc9c138
+--- unique mvx thread names under load:
+     TS      - kworker/R-mvx_s
+     TS      - kworker/u24:1-mvx_sched
+     TS      - kworker/u24:4-mvx_sched
+     TS      - kworker/u24:5-mvx_sched
+     TS      - mvx_encoder
+--- every mvx thread under load, one line each, not de-duplicated:
+     TS      - kworker/u24:1-mvx_sched
+     TS      - kworker/u24:4-mvx_sched
+     TS      - kworker/R-mvx_s
+     TS      - kworker/R-mvx_s
+     TS      - mvx_encoder
+     TS      - mvx_encoder
+     TS      - mvx_encoder
+     TS      - mvx_encoder
+     TS      - mvx_encoder
+     TS      - mvx_encoder
+     TS      - mvx_encoder
+     TS      - mvx_encoder
+encode digest match vs sequential 300f reference: 8/8
+MVX driver lines in dmesg this run: 0
+warn+err+crit total (ALL subsystems, for contrast): 0
+of which mention MVX: 0
+post-run idle: scheduled_client=0 pending_client=0 corelsid=0000ffff
+post-run idle kworker_mvx=3 clients=0 total_grep=3  [one ps snapshot]
+post-run idle session_dir: exists entries=0
+
+===== E8 DECODE CONCURRENCY at 60-frame sessions, digest-checked at every N =====
+reference: d13fc1f85897cf69d5369bfbfd2a3366   NOTE: 60-frame sessions, so per-process startup is a
+large share of each wall time. This section bounds concurrency and
+correctness; it does NOT locate a decode rate. E8b does that.
+N  rep  digest_match  wall_s  aggregate_fps  bytes_written
+1  1    1/1           0.301   199.4          186624000
+1  2    1/1           0.323   185.6          186624000
+1  3    1/1           0.322   186.2          186624000
+2  1    2/2           0.427   280.7          373248000
+2  2    2/2           0.418   287.3          373248000
+2  3    2/2           0.436   275.1          373248000
+4  1    4/4           0.625   383.9          746496000
+4  2    4/4           0.658   365.0          746496000
+4  3    4/4           0.644   372.5          746496000
+8  1    8/8           0.954   503.3          1492992000
+8  2    8/8           0.989   485.1          1492992000
+8  3    8/8           0.950   505.0          1492992000
+16 1    16/16         1.475   650.8          2985984000
+16 2    16/16         1.432   670.2          2985984000
+16 3    16/16         1.455   659.7          2985984000
+
+===== E8b DECODE RATE at 300-frame sessions -- startup amortised, repeated =====
+reference: f430ae4e6cf0d1ffe6a53cdd7bae03e0   Each N measured 3 times. Write volume is recorded
+because each session writes a 933 MB file, which is an I/O confound a
+60-frame sweep does not have.
+N  rep  digest_match  wall_s  aggregate_fps  bytes_written
+1  1    1/1           1.220   245.8          933120000
+1  2    1/1           1.251   239.7          933120000
+1  3    1/1           1.259   238.3          933120000
+2  1    2/2           1.635   366.9          1866240000
+2  2    2/2           1.652   363.1          1866240000
+2  3    2/2           1.647   364.3          1866240000
+4  1    4/4           2.619   458.1          3732480000
+4  2    4/4           2.577   465.5          3732480000
+4  3    4/4           2.601   461.3          3732480000
+
+===== E9 ENCODE SWEEP at 300-frame sessions, 3 repetitions per N =====
+reference: d7f48af626bf85b4febecf1e6e1218a7   Every N is measured 3 times: a single draw cannot be
+told apart from this harness own spread, which E11 measures directly.
+N  rep  digest_match  wall_s  aggregate_fps  streams_at_1080p30
+1  1    1/1           0.867   345.8          11.52
+1  2    1/1           0.889   337.5          11.25
+1  3    1/1           0.979   306.3          10.21
+2  1    2/2           1.403   427.6          14.25
+2  2    2/2           1.421   422.1          14.07
+2  3    2/2           1.437   417.5          13.91
+4  1    4/4           2.470   485.7          16.19
+4  2    4/4           2.496   480.8          16.02
+4  3    4/4           2.496   480.7          16.02
+6  1    6/6           3.467   519.2          17.30
+6  2    6/6           3.464   519.5          17.31
+6  3    6/6           3.476   517.8          17.26
+8  1    8/8           4.622   519.3          17.31
+8  2    8/8           4.587   523.1          17.43
+8  3    8/8           4.626   518.7          17.29
+12 1    12/12         6.894   522.1          17.40
+12 2    12/12         6.882   523.1          17.43
+12 3    12/12         6.897   521.9          17.39
+16 1    16/16         10.152  472.8          15.76
+16 2    16/16         9.161   523.9          17.46
+16 3    16/16         9.168   523.5          17.45
+20 1    20/20         12.452  481.8          16.06
+20 2    20/20         11.437  524.6          17.48
+20 3    20/20         12.449  481.9          16.06
+24 1    24/24         14.734  488.6          16.28
+24 2    24/24         13.689  525.9          17.53
+24 3    24/24         13.718  524.8          17.49
+
+===== E10 SHARED BUDGET -- both legs at 60 frames per session, baselines at the same per-leg count =====
+Both legs carry the SAME frame count (60) so the two have comparable
+durations; an earlier pass mixed a 60-frame decode leg with a 300-frame
+encode leg, which left the legs non-overlapping for most of the window.
+Each cell measured 3 times.
+per_leg  mix            rep  wall_s  dec_digest  enc_digest
+4        4dec+0enc      1    0.627   4/4         -
+4        4dec+0enc      2    0.620   4/4         -
+4        4dec+0enc      3    0.640   4/4         -
+4        4dec+4enc      1    0.905   4/4         4/4
+4        4dec+4enc      2    0.922   4/4         4/4
+4        4dec+4enc      3    1.011   4/4         4/4
+4        0dec+4enc      1    0.713   -           4/4
+4        0dec+4enc      2    1.749   -           4/4
+4        0dec+4enc      3    0.730   -           4/4
+8        8dec+0enc      1    0.989   8/8         -
+8        8dec+0enc      2    0.988   8/8         -
+8        8dec+0enc      3    1.009   8/8         -
+8        8dec+8enc      1    1.804   8/8         8/8
+8        8dec+8enc      2    1.806   8/8         8/8
+8        8dec+8enc      3    1.799   8/8         8/8
+8        0dec+8enc      1    1.087   -           8/8
+8        0dec+8enc      2    1.083   -           8/8
+8        0dec+8enc      3    1.091   -           8/8
+
+--- the same comparison at 300 frames per leg, 4 per leg only ---
+The 60-frame block above is startup-dominated: a 60-frame decode leg runs
+well below the rate E8b measures at 300 frames, so part of any sub-additive
+result there is the two legs overlapping fixed cost rather than sharing the
+codec. This block amortises that. Capped at 4 per leg because each decode
+session writes 933 MB and 8 per leg would be I/O-bound.
+per_leg  mix            rep  wall_s  dec_digest  enc_digest  bytes_written
+4        4dec+0enc      1    2.590   4/4         -           3732480000
+4        4dec+0enc      2    2.593   4/4         -           3732480000
+4        4dec+0enc      3    2.592   4/4         -           3732480000
+4        4dec+4enc      1    3.791   4/4         4/4         3732480000
+4        4dec+4enc      2    3.768   4/4         4/4         3732480000
+4        4dec+4enc      3    3.779   4/4         4/4         3732480000
+4        0dec+4enc      1    2.475   -           4/4         0
+4        0dec+4enc      2    2.490   -           4/4         0
+4        0dec+4enc      3    2.483   -           4/4         0
+
+===== E11 SOAK, 18 encode sessions for 180s, digest-checked per iteration =====
+Environment is sampled once a second by a background sampler started AFTER
+the sessions are forked, so no sample precedes the load -- an earlier pass
+started it first, which put one pre-ramp reading in every iteration and
+made a min..max indistinguishable from an idle instant. devfreq residency
+per OPP is reported as a delta across each burst, which a min..max cannot
+give: it says how LONG the clock was low, not merely that it was seen low.
+VPU devfreq domain: /sys/class/devfreq/CIXH3010:00  governor: simple_ondemand
+disable_dfs: N  (N means the driver DFS is enabled)
+thermal zones: 13   lowest trip point anywhere: 60000
+iter  wall_s  aggregate_fps  streams  digest_match  env_during_burst
+1     10.245  527.1          17.57    18/18         n=8 hot_max=46000@thermal_zone7 vpu_hz=1200000000..1200000000 cpu_khz_max=1578232 | series: 1200000000@45000@thermal_zone11 1200000000@45000@thermal_zone4 1200000000@45000@thermal_zone4 1200000000@45000@thermal_zone4 1200000000@45000@thermal_zone4 1200000000@45000@thermal_zone4 1200000000@46000@thermal_zone7 1200000000@46000@thermal_zone7 | residency: 1200000000Hz:+10080ms 150000000Hz:+116ms 480000000Hz:+4ms 600000000Hz:+32ms 800000000Hz:+16ms 
+2     10.262  526.1          17.53    18/18         n=8 hot_max=46000@thermal_zone7 vpu_hz=1200000000..1200000000 cpu_khz_max=2151930 | series: 1200000000@45000@thermal_zone4 1200000000@45000@thermal_zone4 1200000000@45000@thermal_zone4 1200000000@45000@thermal_zone4 1200000000@46000@thermal_zone7 1200000000@45000@thermal_zone4 1200000000@46000@thermal_zone7 1200000000@46000@thermal_zone7 | residency: 1200000000Hz:+10084ms 150000000Hz:+124ms 480000000Hz:+24ms 800000000Hz:+32ms 
+3     10.239  527.3          17.57    18/18         n=8 hot_max=46000@thermal_zone7 vpu_hz=1200000000..1200000000 cpu_khz_max=1720552 | series: 1200000000@45000@thermal_zone11 1200000000@45000@thermal_zone4 1200000000@45000@thermal_zone4 1200000000@46000@thermal_zone7 1200000000@46000@thermal_zone7 1200000000@46000@thermal_zone7 1200000000@46000@thermal_zone7 1200000000@46000@thermal_zone7 | residency: 1200000000Hz:+10076ms 150000000Hz:+112ms 480000000Hz:+4ms 600000000Hz:+20ms 800000000Hz:+32ms 
+4     10.251  526.7          17.55    18/18         n=8 hot_max=46000@thermal_zone7 vpu_hz=1200000000..1200000000 cpu_khz_max=1438453 | series: 1200000000@45000@thermal_zone4 1200000000@46000@thermal_zone7 1200000000@46000@thermal_zone7 1200000000@46000@thermal_zone7 1200000000@46000@thermal_zone7 1200000000@46000@thermal_zone7 1200000000@46000@thermal_zone4 1200000000@46000@thermal_zone7 | residency: 1200000000Hz:+10080ms 150000000Hz:+104ms 800000000Hz:+68ms 
+5     10.266  526.0          17.53    18/18         n=8 hot_max=46000@thermal_zone7 vpu_hz=1200000000..1200000000 cpu_khz_max=1742886 | series: 1200000000@45000@thermal_zone11 1200000000@46000@thermal_zone7 1200000000@46000@thermal_zone7 1200000000@46000@thermal_zone7 1200000000@46000@thermal_zone7 1200000000@46000@thermal_zone7 1200000000@46000@thermal_zone7 1200000000@46000@thermal_zone7 | residency: 1200000000Hz:+10096ms 150000000Hz:+116ms 480000000Hz:+20ms 800000000Hz:+36ms 
+6     10.249  526.8          17.56    18/18         n=8 hot_max=46000@thermal_zone7 vpu_hz=1200000000..1200000000 cpu_khz_max=2000781 | series: 1200000000@45000@thermal_zone11 1200000000@46000@thermal_zone7 1200000000@46000@thermal_zone7 1200000000@46000@thermal_zone7 1200000000@46000@thermal_zone7 1200000000@46000@thermal_zone7 1200000000@46000@thermal_zone7 1200000000@46000@thermal_zone7 | residency: 1200000000Hz:+10100ms 150000000Hz:+108ms 480000000Hz:+8ms 600000000Hz:+4ms 800000000Hz:+28ms 
+7     10.241  527.2          17.57    18/18         n=8 hot_max=46000@thermal_zone7 vpu_hz=1200000000..1200000000 cpu_khz_max=2600000 | series: 1200000000@45000@thermal_zone11 1200000000@46000@thermal_zone7 1200000000@46000@thermal_zone7 1200000000@46000@thermal_zone7 1200000000@46000@thermal_zone7 1200000000@46000@thermal_zone7 1200000000@46000@thermal_zone7 1200000000@46000@thermal_zone4 | residency: 1200000000Hz:+10072ms 150000000Hz:+100ms 480000000Hz:+28ms 800000000Hz:+40ms 
+8     10.263  526.1          17.53    18/18         n=8 hot_max=46000@thermal_zone7 vpu_hz=1200000000..1200000000 cpu_khz_max=2091602 | series: 1200000000@46000@thermal_zone7 1200000000@46000@thermal_zone7 1200000000@46000@thermal_zone4 1200000000@46000@thermal_zone7 1200000000@46000@thermal_zone7 1200000000@46000@thermal_zone7 1200000000@46000@thermal_zone4 1200000000@46000@thermal_zone4 | residency: 1200000000Hz:+10084ms 150000000Hz:+108ms 480000000Hz:+24ms 600000000Hz:+8ms 800000000Hz:+36ms 
+9     10.287  524.9          17.49    18/18         n=8 hot_max=46000@thermal_zone7 vpu_hz=1200000000..1200000000 cpu_khz_max=2198828 | series: 1200000000@46000@thermal_zone7 1200000000@46000@thermal_zone7 1200000000@46000@thermal_zone7 1200000000@46000@thermal_zone7 1200000000@46000@thermal_zone7 1200000000@46000@thermal_zone4 1200000000@46000@thermal_zone4 1200000000@46000@thermal_zone4 | residency: 1200000000Hz:+10072ms 150000000Hz:+120ms 480000000Hz:+40ms 800000000Hz:+52ms 
+10    10.219  528.4          17.61    18/18         n=8 hot_max=47000@thermal_zone7 vpu_hz=1200000000..1200000000 cpu_khz_max=1868750 | series: 1200000000@46000@thermal_zone7 1200000000@46000@thermal_zone7 1200000000@46000@thermal_zone7 1200000000@46000@thermal_zone7 1200000000@46000@thermal_zone7 1200000000@46000@thermal_zone4 1200000000@47000@thermal_zone7 1200000000@46000@thermal_zone4 | residency: 1200000000Hz:+10072ms 150000000Hz:+100ms 480000000Hz:+12ms 600000000Hz:+4ms 800000000Hz:+32ms 
+11    10.251  526.7          17.55    18/18         n=8 hot_max=47000@thermal_zone7 vpu_hz=1200000000..1200000000 cpu_khz_max=1803861 | series: 1200000000@45000@thermal_zone11 1200000000@46000@thermal_zone7 1200000000@46000@thermal_zone7 1200000000@46000@thermal_zone4 1200000000@46000@thermal_zone7 1200000000@46000@thermal_zone4 1200000000@47000@thermal_zone7 1200000000@46000@thermal_zone4 | residency: 1200000000Hz:+10068ms 150000000Hz:+108ms 480000000Hz:+28ms 600000000Hz:+4ms 800000000Hz:+44ms 
+12    10.250  526.8          17.56    18/18         n=8 hot_max=46000@thermal_zone4 vpu_hz=1200000000..1200000000 cpu_khz_max=2600000 | series: 1200000000@45000@thermal_zone11 1200000000@46000@thermal_zone4 1200000000@46000@thermal_zone7 1200000000@46000@thermal_zone4 1200000000@46000@thermal_zone4 1200000000@46000@thermal_zone4 1200000000@46000@thermal_zone4 1200000000@46000@thermal_zone4 | residency: 1200000000Hz:+10060ms 150000000Hz:+112ms 480000000Hz:+36ms 600000000Hz:+4ms 800000000Hz:+36ms 
+13    11.277  478.8          15.96    18/18         n=9 hot_max=46000@thermal_zone7 vpu_hz=150000000..1200000000 cpu_khz_max=2391796 | series: 1200000000@45000@thermal_zone4 1200000000@46000@thermal_zone7 1200000000@46000@thermal_zone4 1200000000@46000@thermal_zone7 1200000000@46000@thermal_zone4 1200000000@46000@thermal_zone4 1200000000@46000@thermal_zone4 1200000000@46000@thermal_zone4 150000000@45000@thermal_zone11 | residency: 1200000000Hz:+10076ms 150000000Hz:+1136ms 480000000Hz:+4ms 600000000Hz:+28ms 800000000Hz:+32ms 
+14    10.241  527.2          17.57    18/18         n=8 hot_max=46000@thermal_zone4 vpu_hz=1200000000..1200000000 cpu_khz_max=2248475 | series: 1200000000@45000@thermal_zone11 1200000000@46000@thermal_zone4 1200000000@46000@thermal_zone7 1200000000@46000@thermal_zone4 1200000000@46000@thermal_zone4 1200000000@46000@thermal_zone4 1200000000@46000@thermal_zone4 1200000000@46000@thermal_zone4 | residency: 1200000000Hz:+10068ms 150000000Hz:+92ms 480000000Hz:+20ms 800000000Hz:+60ms 
+15    11.274  478.9          15.96    18/18         n=9 hot_max=46000@thermal_zone7 vpu_hz=150000000..1200000000 cpu_khz_max=2600000 | series: 1200000000@46000@thermal_zone7 1200000000@46000@thermal_zone7 1200000000@46000@thermal_zone7 1200000000@46000@thermal_zone4 1200000000@46000@thermal_zone4 1200000000@46000@thermal_zone4 1200000000@46000@thermal_zone4 1200000000@46000@thermal_zone4 150000000@45000@thermal_zone11 | residency: 1200000000Hz:+10084ms 150000000Hz:+1112ms 480000000Hz:+40ms 600000000Hz:+4ms 800000000Hz:+32ms 
+16    10.272  525.7          17.52    18/18         n=8 hot_max=46000@thermal_zone7 vpu_hz=1200000000..1200000000 cpu_khz_max=1681755 | series: 1200000000@45000@thermal_zone11 1200000000@46000@thermal_zone7 1200000000@46000@thermal_zone4 1200000000@46000@thermal_zone4 1200000000@46000@thermal_zone4 1200000000@46000@thermal_zone4 1200000000@46000@thermal_zone4 1200000000@46000@thermal_zone4 | residency: 1200000000Hz:+10088ms 150000000Hz:+112ms 480000000Hz:+12ms 600000000Hz:+12ms 800000000Hz:+52ms 
+measured window total: see wall_s column; loop budget was 180s
+
+===== E12 GSTREAMER DECODE, per-attempt classification from each attempt's own log =====
+GST_DEBUG in environment: <unset>
+attempt  rc  completed  prerolled  err_lines  first_error
+1        124 0          1          0          
+2        0   1          1          0          
+3        124 0          1          0          
+4        124 0          0          0          
+5        124 0          0          0          
+6        0   1          1          0          
+--- one attempt under GST_DEBUG=v4l2*:6, classified identically:
+    rc=124 completed=0 prerolled=1 total_lines=718119 err_lines=0 warn_lines=39834
+    every ERROR or WARN line in that log (capped at 20):
+      0:00:00.060128908 [32m54199[00m 0xffff8c000b70 [33;01mWARN   [00m [00m                v4l2 gstv4l2object.c:3441:gst_v4l2_object_reset_compose_region:<v4l2h265dec0:sink>[00m Failed to set default compose rectangle with VIDIOC_S_SELECTION: Invalid argument
+      0:00:00.094307719 [32m54199[00m 0xffff8c000d40 [33;01mWARN   [00m [00m      v4l2bufferpool gstv4l2bufferpool.c:1336:gst_v4l2_buffer_pool_dqbuf:<v4l2h265dec0:pool0:src>[00m Driver should never set v4l2_buffer.field to ANY
+      0:00:00.102098191 [32m54199[00m 0xffff8c000d40 [33;01mWARN   [00m [00m        v4l2videodec gstv4l2videodec.c:854:gst_v4l2_video_dec_loop:<v4l2h265dec0>[00m Decoder is producing too many buffers
+      0:00:00.103248133 [32m54199[00m 0xffff8c000d40 [33;01mWARN   [00m [00m        v4l2videodec gstv4l2videodec.c:854:gst_v4l2_video_dec_loop:<v4l2h265dec0>[00m Decoder is producing too many buffers
+      0:00:00.104640114 [32m54199[00m 0xffff8c000d40 [33;01mWARN   [00m [00m        v4l2videodec gstv4l2videodec.c:854:gst_v4l2_video_dec_loop:<v4l2h265dec0>[00m Decoder is producing too many buffers
+      0:00:00.106001407 [32m54199[00m 0xffff8c000d40 [33;01mWARN   [00m [00m        v4l2videodec gstv4l2videodec.c:854:gst_v4l2_video_dec_loop:<v4l2h265dec0>[00m Decoder is producing too many buffers
+      0:00:00.107337551 [32m54199[00m 0xffff8c000d40 [33;01mWARN   [00m [00m        v4l2videodec gstv4l2videodec.c:854:gst_v4l2_video_dec_loop:<v4l2h265dec0>[00m Decoder is producing too many buffers
+      0:00:00.108468403 [32m54199[00m 0xffff8c000d40 [33;01mWARN   [00m [00m        v4l2videodec gstv4l2videodec.c:854:gst_v4l2_video_dec_loop:<v4l2h265dec0>[00m Decoder is producing too many buffers
+      0:00:00.109589926 [32m54199[00m 0xffff8c000d40 [33;01mWARN   [00m [00m        v4l2videodec gstv4l2videodec.c:854:gst_v4l2_video_dec_loop:<v4l2h265dec0>[00m Decoder is producing too many buffers
+      0:00:00.110749947 [32m54199[00m 0xffff8c000d40 [33;01mWARN   [00m [00m        v4l2videodec gstv4l2videodec.c:854:gst_v4l2_video_dec_loop:<v4l2h265dec0>[00m Decoder is producing too many buffers
+      0:00:00.111907778 [32m54199[00m 0xffff8c000d40 [33;01mWARN   [00m [00m        v4l2videodec gstv4l2videodec.c:854:gst_v4l2_video_dec_loop:<v4l2h265dec0>[00m Decoder is producing too many buffers
+      0:00:00.113161455 [32m54199[00m 0xffff8c000d40 [33;01mWARN   [00m [00m        v4l2videodec gstv4l2videodec.c:854:gst_v4l2_video_dec_loop:<v4l2h265dec0>[00m Decoder is producing too many buffers
+      0:00:00.114055407 [32m54199[00m 0xffff8c000d40 [33;01mWARN   [00m [00m        v4l2videodec gstv4l2videodec.c:854:gst_v4l2_video_dec_loop:<v4l2h265dec0>[00m Decoder is producing too many buffers
+      0:00:00.114983388 [32m54199[00m 0xffff8c000d40 [33;01mWARN   [00m [00m        v4l2videodec gstv4l2videodec.c:854:gst_v4l2_video_dec_loop:<v4l2h265dec0>[00m Decoder is producing too many buffers
+      0:00:00.115865381 [32m54199[00m 0xffff8c000d40 [33;01mWARN   [00m [00m        v4l2videodec gstv4l2videodec.c:854:gst_v4l2_video_dec_loop:<v4l2h265dec0>[00m Decoder is producing too many buffers
+      0:00:00.116743904 [32m54199[00m 0xffff8c000d40 [33;01mWARN   [00m [00m        v4l2videodec gstv4l2videodec.c:854:gst_v4l2_video_dec_loop:<v4l2h265dec0>[00m Decoder is producing too many buffers
+      0:00:00.117606508 [32m54199[00m 0xffff8c000d40 [33;01mWARN   [00m [00m        v4l2videodec gstv4l2videodec.c:854:gst_v4l2_video_dec_loop:<v4l2h265dec0>[00m Decoder is producing too many buffers
+      0:00:00.118469282 [32m54199[00m 0xffff8c000d40 [33;01mWARN   [00m [00m        v4l2videodec gstv4l2videodec.c:854:gst_v4l2_video_dec_loop:<v4l2h265dec0>[00m Decoder is producing too many buffers
+      0:00:00.119364084 [32m54199[00m 0xffff8c000d40 [33;01mWARN   [00m [00m        v4l2videodec gstv4l2videodec.c:854:gst_v4l2_video_dec_loop:<v4l2h265dec0>[00m Decoder is producing too many buffers
+      0:00:00.120235297 [32m54199[00m 0xffff8c000d40 [33;01mWARN   [00m [00m        v4l2videodec gstv4l2videodec.c:854:gst_v4l2_video_dec_loop:<v4l2h265dec0>[00m Decoder is producing too many buffers
+    negotiation-specific literals, counted separately:
+      not supported      0
+      Failed to setup    0
+      want to preroll    0
+      not-negotiated     0
+      NM12               9
+
+===== E13 GSTREAMER ENCODE, two sources -- the negotiation failure, isolated =====
+rawvideoparse    rc=1    completed=0 out_bytes=0          first_error=ERROR: from element /GstPipeline:pipeline0/GstRawVideoParse:rawvideoparse0: Internal data strea
+videotestsrc     rc=0    completed=1 out_bytes=4834678    first_error=
+negotiation literals in the rawvideoparse log:
+    Internal data stream error.
+    not-negotiated (-4)
+videotestsrc reference usable for a concurrent sweep: 1
+
+===== E14 PROVENANCE, each filter counted separately =====
+dpkg.log files present: /var/log/dpkg.log /var/log/dpkg.log.1 
+  /var/log/dpkg.log      11 lines  2026-12-01 07:41:28 .. 2026-12-01 07:41:35
+  /var/log/dpkg.log.1    4983 lines  2026-11-23 09:03:44 .. 2026-11-24 10:26:04
+EARLIEST record across all rotations: 2026-11-23 09:03:44
+LATEST   record across all rotations: 2026-12-01 07:41:35
+install+upgrade events from 2026-11-10, by date:
+        511 2026-11-23
+         25 2026-11-24
+          1 2026-12-01
+--- gstreamer events in that window (count then lines):
+    count=16
+    2026-11-23 upgrade libgstreamer1.0-0:arm64 1.24.2-1ubuntu0.1 1.24.2-1ubuntu0.2
+    2026-11-23 upgrade libgstreamer-plugins-base1.0-0:arm64 1.24.2-1ubuntu0.3 1.24.2-1ubuntu0.7
+    2026-11-23 upgrade gstreamer1.0-plugins-base:arm64 1.24.2-1ubuntu0.3 1.24.2-1ubuntu0.7
+    2026-11-23 upgrade gstreamer1.0-plugins-good:arm64 1.24.2-1ubuntu1.2 1.24.2-1ubuntu1.8
+    2026-11-23 upgrade libgstreamer-plugins-good1.0-0:arm64 1.24.2-1ubuntu1.2 1.24.2-1ubuntu1.8
+    2026-11-23 upgrade libgstreamer-gl1.0-0:arm64 1.24.2-1ubuntu0.3 1.24.2-1ubuntu0.7
+    2026-11-23 upgrade gstreamer1.0-pipewire:arm64 1.0.5-1ubuntu3.2 1.0.5-1ubuntu3.3
+    2026-11-23 upgrade libgtk-4-media-gstreamer:arm64 4.14.5+ds-0ubuntu0.7 4.14.5+ds-0ubuntu0.10
+    2026-11-23 upgrade gir1.2-gstreamer-1.0:arm64 1.24.2-1ubuntu0.1 1.24.2-1ubuntu0.2
+    2026-11-23 upgrade gstreamer1.0-gl:arm64 1.24.2-1ubuntu0.3 1.24.2-1ubuntu0.7
+    2026-11-23 upgrade gstreamer1.0-gtk3:arm64 1.24.2-1ubuntu1.2 1.24.2-1ubuntu1.8
+    2026-11-23 upgrade gstreamer1.0-packagekit:arm64 1.2.8-2ubuntu1.4 1.2.8-2ubuntu1.5
+    2026-11-23 upgrade gstreamer1.0-tools:arm64 1.24.2-1ubuntu0.1 1.24.2-1ubuntu0.2
+    2026-11-23 upgrade gstreamer1.0-plugins-base-apps:arm64 1.24.2-1ubuntu0.3 1.24.2-1ubuntu0.7
+    2026-11-23 upgrade gstreamer1.0-pulseaudio:arm64 1.24.2-1ubuntu1.2 1.24.2-1ubuntu1.8
+    2026-11-23 upgrade gstreamer1.0-x:arm64 1.24.2-1ubuntu0.3 1.24.2-1ubuntu0.7
+--- libv4l events in that window (count then lines):
+    count=0
+--- v4l-utils events in that window (count then lines):
+    count=0
+cix driver package events in that window:
+    2026-11-24 install cix-npu-driver-dkms:all <none> 6.2.0-1+zv3.1
+    2026-11-24 install cix-npu-driver-dkms:all <none> 6.2.0-1+zv3.1
+    2026-12-01 upgrade cix-npu-driver-dkms:all 6.2.0-1+zv3.1 6.2.0-1+zv3.2
+
+===== E15 VA-API SURFACES, wide search with unreadable paths recorded =====
+    libva-drm2:arm64 2.20.0-2ubuntu0.2
+    libva-wayland2:arm64 2.20.0-2ubuntu0.2
+    libva-x11-2:arm64 2.20.0-2ubuntu0.2
+    libva2:arm64 2.20.0-2ubuntu0.2
+vainfo on PATH: absent
+VA backend drivers under /usr /opt /usr/local (as root, errors kept):
+    /opt/cixgpu-compat/lib/aarch64-linux-gnu/dri/radeonsi_drv_video.so
+paths find could not read: 0
+LIBVA_DRIVERS_PATH in this harness shell: <unset>
+LIBVA_DRIVERS_PATH anywhere under /etc (recursive, not a fixed path list):
+    none
+GStreamer VA elements: 0   omx plugins: 0
+
+===== E16 EVIDENCE BUNDLE =====
+bundle: /tmp/vpu-evidence-bundle.32775.tar.gz  6308702 bytes  md5=08ddaad16f1ecdf25fadbf593ac4bff7
+bundle contents:
+    ./
+    ./gst-rawvideoparse.log
+    ./g1.log
+    ./g5.log
+    ./kernel-journal-thisboot.log
+    ./v4l2-formats-video0-capture.txt
+    ./v4l2-formats-video0-output.txt
+    ./g4.log
+    ./v4l2-formats-video1-output.txt
+    ./gst-videotestsrc.log
+    ./gst-inspect-v4l2h265dec.txt
+    ./v4l2-formats-video1-capture.txt
+    ./g6.log
+    ./gdbg.log
+    ./g2.log
+    ./g3.log
+    ./dpkg-all-rotations.log
+
+===== E16 CLOSE =====
+board_clock: 2026-12-01T08:04:20+00:00
+kernel.panic restored to: 0 on exit
+vpu_clients_at_end: 0
+holders on /dev/video0 and /dev/video1 at end: none
+aipu refcount at end: 0   holders of /dev/aipu*: 
+aipu unload events in this run (0 expected; non-zero invalidates the run): 0
+hottest zone at close: 43000@thermal_zone11
+VPU clock at close: 150000000
