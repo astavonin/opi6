@@ -19,7 +19,7 @@ Key: `~/.ssh/id_ed25519_opi6`. Password login is **off** — that key is the onl
 | CPU | 4× A720 @ 2.6 GHz + 4× A720 @ 2.4 GHz + 4× A520 @ 1.8 GHz |
 | GPU | Immortalis-G720 MC10 (10 cores) |
 | NPU | Zhouyi V3 — 3 cores × 4 TECs, 30 TOPS |
-| VPU | Linlon V8 (`amvx`) — separate encode and decode engines. Encode `/dev/video1`, decode `/dev/video0`; four hardware session slots |
+| VPU | `MVE_v52_v76` (`amvx`) — a family bucket in the driver's `enum mvx_hw_id`, not a part number. Encode `/dev/video1`, decode `/dev/video0`; four `NLSID` slots, which are a concurrency window and **not** a session cap |
 | Camera | 13 MP MIPI-CSI via Orange Pi CAM adapter (module sold for OPi 5/RK3588; works here) |
 | Disk | Samsung 980 1 TB NVMe |
 | WiFi | RTL8852BE → `wlp1s0` |
@@ -86,7 +86,7 @@ For anything that must not fail, use the **USB camera** — `uvcvideo` never tou
 
 Full architecture comparison against a Raspberry Pi 5, and the alternatives we ruled out: [docs/isp-vs-rpi5.md](docs/isp-vs-rpi5.md).
 
-How many streams the VPU encodes at once, why decode serialises, and the measurements behind both: [docs/parallel-encoding-research.md](docs/parallel-encoding-research.md).
+How many streams the VPU encodes and decodes at once, and what its devfreq governor does to those figures: the evidence is in [scripts/board/logs/](scripts/board/logs/) — `vpu-evidence-*.log` for the four aggregated runs, `vpu-followup-*.log` for the 2026-12-14 pinned-clock, rate-control and paced-real-time follow-ups. [docs/parallel-encoding-research.md](docs/parallel-encoding-research.md) keeps only the input-side work and the RK3588 comparison — **its throughput numbers are withdrawn and its decode story was false**; do not cite figures from it.
 
 #### The sensor is not the cause
 
@@ -132,9 +132,14 @@ gst-launch-1.0 -e v4l2src device=/dev/video3 num-buffers=60 \
 | **ffmpeg** camera capture | `Not a video capture device` — its v4l2 demuxer cannot open multiplanar nodes |
 | `videoparse` on camera buffers | SIGSEGV (treats non-contiguous NM12 planes as packed) |
 | Default colorimetry | driver rejects `bt601`; must force `bt709` |
-| Concurrent HW decode | only one decode session at a time, and an encode starting beside it wedges the decode permanently. Encode has no such limit |
+| `v4l2h265dec` decode, at **any** session count | **stalls silently and intermittently.** 5 of 18 attempts completed on 2026-12-14, including only 1 of 3 at a *single* session. No `ERROR` line, nothing in `dmesg`, and `sched` shows the stalled session holding a normal LSID with an empty `pending:` queue. **Not a concurrency limit** — see the retraction below |
+| GStreamer's frame period | the driver **rejects** the V4L2-standard `timeperframe=1/30` and substitutes 60 fps: `Invalid frame period from client (1/30). Return 60/1`. The vendor client's private 16.16 control (`setEncFramerate`) is honoured. The devfreq demand model multiplies macroblocks by this value, so the two stacks ask for different clocks for identical work |
 | `output-io-mode=dmabuf` (enum 4) | silently falls back to mmap instead of erroring, so a dmabuf pipeline can "pass" while proving nothing. Use `dmabuf-import` (enum 5) |
 | Fan control from Linux | no ACPI fan object, no PWM, no EC. BIOS is on Auto Mode, idles ~40 % |
+
+> **Retracted 2026-12-14.** This table read *"Concurrent HW decode | only one decode session at a time, and an encode starting beside it wedges the decode permanently. Encode has no such limit"*. Both halves were false, and both were facts about the GStreamer path rather than the VPU. `docs/parallel-encoding-research.md` carried the retraction from 2026-11-26; this row did not, and stood uncorrected for 18 days — the file most likely to be read first was the last to be fixed.
+>
+> Measured 2026-12-14, one phase, one board, both stacks minutes apart: GStreamer stalled 13 of 18 decode attempts **including 2 of 3 at a single session**, while `mvx_decoder` was byte-exact at one, two and three concurrent sessions and ran byte-exact beside two concurrent encodes. The original conclusion came from one draw at two sessions with no repeated single-session control, so the one variable it changed was the one it blamed. Evidence: `scripts/board/logs/vpu-followup-incident-2026-12-14T054849Z.log`, pinned at `c51fa26`.
 
 ### Crashes
 
