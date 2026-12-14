@@ -1,0 +1,165 @@
+
+===== F1 ENVIRONMENT =====
+phase: pin  PIN_GOV=0
+board_clock: 2026-12-14T06:23:26+00:00
+kernel: 6.6.89-cix
+uptime: up 1 week, 5 days, 22 hours, 41 minutes
+loadavg: 1.44 3.03 3.19
+work_dir: /tmp/vpu-followup.1443858  filesystem: /dev/root ext4 812G
+vpu_clients_before_start: 0
+holders on /dev/video0 and /dev/video1 before start: none
+kernel.panic (set by this harness, was 10): 10
+aipu refcount at start: 0
+governor at start (restored on exit): simple_ondemand
+disable_dfs: N  (N means the driver DFS is enabled)
+polling_interval: 100  available_frequencies: 150000000 300000000 480000000 600000000 800000000 1200000000
+available_governors: userspace performance simple_ondemand
+--- every devfreq domain:
+    CIXH3010:00 driver=amvx_dev governor=simple_ondemand cur_freq=150000000 min=150000000 max=1200000000
+    CIXH5000:00 driver=mali governor=simple_ondemand cur_freq=72000000 min=72000000 max=1000000000
+resolved VPU devfreq domain: /sys/class/devfreq/CIXH3010:00
+
+===== F2 FIXTURES AND REFERENCES, same construction as E5 =====
+source: /opt/video_h265.mp4  31462182 bytes  ffprobe(w,h,frames,rate)=1920,1080,30/1,300
+s60.265: 6120999 bytes  ffprobe(w,h,frames)=1920,1080,60  md5=542f1cc03d9af032da4748571bb2bebc
+s300.265: 31458882 bytes  ffprobe(w,h,frames)=1920,1080,300  md5=7e83fe84a1b3b16cc6a95b531a32f14f
+one 1080p NV12/I420 frame = 3110400 bytes
+s60.yuv: 186624000 bytes = 60 frames  md5=d13fc1f85897cf69d5369bfbfd2a3366  (decode attempts needed: 1)
+s300.yuv: 933120000 bytes = 300 frames  md5=f430ae4e6cf0d1ffe6a53cdd7bae03e0  (decode attempts needed: 1)
+--- sequential single-session references, validated:
+    decode  60f: 186624000 bytes  md5=d13fc1f85897cf69d5369bfbfd2a3366
+    decode 300f: 933120000 bytes  md5=f430ae4e6cf0d1ffe6a53cdd7bae03e0
+    encref60: 2137139 bytes  ffprobe_frames=60  mean_bitrate=8.55 Mbps
+    encref300: 10967028 bytes  ffprobe_frames=300  mean_bitrate=8.77 Mbps
+    encode  60f md5=b915b57e4b364b70577e1c81b22031db
+    encode 300f md5=d7f48af626bf85b4febecf1e6e1218a7
+
+===== F3 UNPINNED CONTROL, before the pin -- E9 cells at N=1,2,4 =====
+Measured in THIS run, under the governor the four evidence runs used, so
+the pinned block below is compared against the same board state rather
+than against a different day. governor=simple_ondemand
+governor   N  rep  digest_match  wall_s  aggregate_fps  streams  residency_delta
+ondemand   1  1    1/1           0.876   342.2          11.40    150000000Hz:136ms 480000000Hz:468ms 1200000000Hz:344ms accounted=948ms 1200000000Hz:+344ms 150000000Hz:+76ms 480000000Hz:+468ms
+ondemand   1  2    1/1           0.870   344.7          11.49    150000000Hz:124ms 480000000Hz:488ms 1200000000Hz:332ms accounted=944ms 1200000000Hz:+332ms 150000000Hz:+60ms 480000000Hz:+488ms
+ondemand   1  3    1/1           0.914   328.1          10.93    150000000Hz:160ms 480000000Hz:532ms 1200000000Hz:316ms accounted=1008ms 1200000000Hz:+316ms 150000000Hz:+76ms 480000000Hz:+532ms
+ondemand   2  1    2/2           1.937   309.6          10.32    150000000Hz:204ms 600000000Hz:1600ms 800000000Hz:8ms 1200000000Hz:272ms accounted=2084ms 1200000000Hz:+272ms 150000000Hz:+68ms 600000000Hz:+1600ms 800000000Hz:+8ms
+ondemand   2  2    2/2           1.449   414.0          13.80    150000000Hz:196ms 600000000Hz:580ms 1200000000Hz:812ms accounted=1588ms 1200000000Hz:+812ms 150000000Hz:+68ms 600000000Hz:+580ms
+ondemand   2  3    2/2           1.435   418.0          13.93    150000000Hz:180ms 600000000Hz:548ms 1200000000Hz:828ms accounted=1556ms 1200000000Hz:+828ms 150000000Hz:+72ms 600000000Hz:+548ms
+ondemand   4  1    4/4           2.478   484.2          16.14    150000000Hz:300ms 600000000Hz:24ms 800000000Hz:504ms 1200000000Hz:1884ms accounted=2712ms 1200000000Hz:+1884ms 150000000Hz:+80ms 600000000Hz:+24ms 800000000Hz:+504ms
+ondemand   4  2    4/4           2.477   484.4          16.14    150000000Hz:320ms 600000000Hz:24ms 800000000Hz:464ms 1200000000Hz:1920ms accounted=2728ms 1200000000Hz:+1920ms 150000000Hz:+80ms 600000000Hz:+24ms 800000000Hz:+464ms
+ondemand   4  3    4/4           2.502   479.5          15.98    150000000Hz:312ms 600000000Hz:24ms 800000000Hz:608ms 1200000000Hz:1808ms accounted=2752ms 1200000000Hz:+1808ms 150000000Hz:+76ms 600000000Hz:+24ms 800000000Hz:+608ms
+
+===== F4 PIN THE CLOCK =====
+governor requested=performance read_back=performance cur_freq=1200000000  OK
+trans_stat after the pin, verbatim (current OPP carries the star):
+         From  :   To
+               : 150000000 300000000 480000000 600000000 8000000001200000000   time(ms)
+      150000000:         0         0         0         0         0         2       364
+      300000000:         0         0         0         0         0         0         0
+      480000000:         0         0         0         0         0         0         0
+      600000000:         0         0         0         0         0         1        24
+      800000000:         1         0         0         0         0         1       608
+    *1200000000:         0         0         0         1         2         0      1808
+    Total transition : 8
+
+===== F5 ENCODE SWEEP at 300-frame sessions, clock PINNED, 3 repetitions per N =====
+reference: d7f48af626bf85b4febecf1e6e1218a7   Same cells as E9, same reference, same reps.
+C29 predicts N=1 near 530-560 fps rather than the 347 the sweeps measured.
+governor   N  rep  digest_match  wall_s  aggregate_fps  streams  residency_delta
+performance 1  1    1/1           0.583   514.7          17.15    1200000000Hz:588ms accounted=588ms             1200000000Hz:+588ms
+performance 1  2    1/1           0.599   500.7          16.69    1200000000Hz:604ms accounted=604ms             1200000000Hz:+604ms
+performance 1  3    1/1           0.579   518.2          17.27    1200000000Hz:580ms accounted=580ms             1200000000Hz:+580ms
+performance 2  1    2/2           1.173   511.4          17.04    1200000000Hz:1180ms accounted=1180ms           1200000000Hz:+1180ms
+performance 2  2    2/2           1.171   512.4          17.08    1200000000Hz:1172ms accounted=1172ms           1200000000Hz:+1172ms
+performance 2  3    2/2           1.184   506.5          16.88    1200000000Hz:1188ms accounted=1188ms           1200000000Hz:+1188ms
+performance 4  1    4/4           2.311   519.3          17.31    1200000000Hz:2312ms accounted=2312ms           1200000000Hz:+2312ms
+performance 4  2    4/4           2.321   517.0          17.23    1200000000Hz:2320ms accounted=2320ms           1200000000Hz:+2320ms
+performance 4  3    4/4           2.303   520.9          17.36    1200000000Hz:2304ms accounted=2304ms           1200000000Hz:+2304ms
+performance 6  1    6/6           3.437   523.6          17.45    1200000000Hz:3440ms accounted=3440ms           1200000000Hz:+3440ms
+performance 6  2    6/6           3.462   519.9          17.33    1200000000Hz:3464ms accounted=3464ms           1200000000Hz:+3464ms
+performance 6  3    6/6           3.464   519.6          17.32    1200000000Hz:3464ms accounted=3464ms           1200000000Hz:+3464ms
+performance 8  1    8/8           4.590   522.9          17.43    1200000000Hz:4592ms accounted=4592ms           1200000000Hz:+4592ms
+performance 8  2    8/8           4.565   525.7          17.52    1200000000Hz:4568ms accounted=4568ms           1200000000Hz:+4568ms
+performance 8  3    8/8           4.594   522.3          17.41    1200000000Hz:4596ms accounted=4596ms           1200000000Hz:+4596ms
+performance 12 1    12/12         6.805   529.0          17.63    1200000000Hz:6808ms accounted=6808ms           1200000000Hz:+6808ms
+performance 12 2    12/12         6.830   527.1          17.57    1200000000Hz:6832ms accounted=6832ms           1200000000Hz:+6832ms
+performance 12 3    12/12         6.855   525.1          17.50    1200000000Hz:6856ms accounted=6856ms           1200000000Hz:+6856ms
+performance 16 1    16/16         9.158   524.1          17.47    1200000000Hz:9156ms accounted=9156ms           1200000000Hz:+9156ms
+performance 16 2    16/16         9.155   524.2          17.47    1200000000Hz:9148ms accounted=9148ms           1200000000Hz:+9148ms
+performance 16 3    16/16         9.136   525.3          17.51    1200000000Hz:9136ms accounted=9136ms           1200000000Hz:+9136ms
+performance 20 1    20/20         11.436  524.6          17.48    1200000000Hz:11436ms accounted=11436ms         1200000000Hz:+11436ms
+performance 20 2    20/20         11.405  526.0          17.53    1200000000Hz:11408ms accounted=11408ms         1200000000Hz:+11408ms
+performance 20 3    20/20         11.406  526.0          17.53    1200000000Hz:11404ms accounted=11404ms         1200000000Hz:+11404ms
+performance 24 1    24/24         13.662  526.9          17.56    1200000000Hz:13664ms accounted=13664ms         1200000000Hz:+13664ms
+performance 24 2    24/24         13.664  526.9          17.56    1200000000Hz:13668ms accounted=13668ms         1200000000Hz:+13668ms
+performance 24 3    24/24         13.657  527.1          17.57    1200000000Hz:13656ms accounted=13656ms         1200000000Hz:+13656ms
+
+===== F6 SOAK, 18 encode sessions for 180s, clock PINNED =====
+Same construction as E11. The question is whether the ~1-second 150 MHz
+excursion that appears in roughly one iteration in six survives the pin.
+If it does, something below the governor is moving the clock.
+governor: performance  disable_dfs: N
+tag    iter  wall_s  aggregate_fps  streams  digest_match  residency / env_during_burst
+pinned 1     10.226  528.0          17.60    18/18         resid: 1200000000Hz:10228ms accounted=10228ms | old_parser: 1200000000Hz:+10228ms  | n=8 hot_max=44000@thermal_zone7 vpu_hz=1200000000..1200000000 cpu_khz_max=1568066 | series: 1200000000@43000@thermal_zone11 1200000000@44000@thermal_zone7 1200000000@43000@thermal_zone11 1200000000@44000@thermal_zone7 1200000000@44000@thermal_zone7 1200000000@44000@thermal_zone7 1200000000@44000@thermal_zone7 1200000000@44000@thermal_zone7
+pinned 2     10.223  528.2          17.60    18/18         resid: 1200000000Hz:10224ms accounted=10224ms | old_parser: 1200000000Hz:+10224ms  | n=8 hot_max=44000@thermal_zone7 vpu_hz=1200000000..1200000000 cpu_khz_max=1474033 | series: 1200000000@43000@thermal_zone11 1200000000@43000@thermal_zone11 1200000000@44000@thermal_zone7 1200000000@44000@thermal_zone7 1200000000@44000@thermal_zone7 1200000000@44000@thermal_zone7 1200000000@44000@thermal_zone7 1200000000@44000@thermal_zone7
+pinned 3     10.236  527.5          17.58    18/18         resid: 1200000000Hz:10236ms accounted=10236ms | old_parser: 1200000000Hz:+10236ms  | n=8 hot_max=44000@thermal_zone7 vpu_hz=1200000000..1200000000 cpu_khz_max=2096685 | series: 1200000000@43000@thermal_zone11 1200000000@44000@thermal_zone7 1200000000@44000@thermal_zone7 1200000000@44000@thermal_zone7 1200000000@44000@thermal_zone7 1200000000@44000@thermal_zone7 1200000000@44000@thermal_zone7 1200000000@44000@thermal_zone4
+pinned 4     10.229  527.8          17.59    18/18         resid: 1200000000Hz:10232ms accounted=10232ms | old_parser: 1200000000Hz:+10232ms  | n=8 hot_max=44000@thermal_zone7 vpu_hz=1200000000..1200000000 cpu_khz_max=1557418 | series: 1200000000@44000@thermal_zone7 1200000000@44000@thermal_zone7 1200000000@44000@thermal_zone7 1200000000@44000@thermal_zone7 1200000000@44000@thermal_zone7 1200000000@44000@thermal_zone7 1200000000@44000@thermal_zone7 1200000000@44000@thermal_zone7
+pinned 5     10.225  528.1          17.60    18/18         resid: 1200000000Hz:10232ms accounted=10232ms | old_parser: 1200000000Hz:+10232ms  | n=8 hot_max=44000@thermal_zone4 vpu_hz=1200000000..1200000000 cpu_khz_max=1626016 | series: 1200000000@44000@thermal_zone4 1200000000@44000@thermal_zone7 1200000000@44000@thermal_zone4 1200000000@44000@thermal_zone7 1200000000@44000@thermal_zone7 1200000000@44000@thermal_zone4 1200000000@44000@thermal_zone4 1200000000@44000@thermal_zone4
+pinned 6     10.225  528.1          17.60    18/18         resid: 1200000000Hz:10224ms accounted=10224ms | old_parser: 1200000000Hz:+10224ms  | n=8 hot_max=44000@thermal_zone7 vpu_hz=1200000000..1200000000 cpu_khz_max=1974085 | series: 1200000000@43000@thermal_zone11 1200000000@44000@thermal_zone7 1200000000@44000@thermal_zone7 1200000000@44000@thermal_zone4 1200000000@44000@thermal_zone4 1200000000@44000@thermal_zone4 1200000000@44000@thermal_zone7 1200000000@44000@thermal_zone7
+pinned 7     10.245  527.0          17.56    18/18         resid: 1200000000Hz:10248ms accounted=10248ms | old_parser: 1200000000Hz:+10248ms  | n=8 hot_max=44000@thermal_zone7 vpu_hz=1200000000..1200000000 cpu_khz_max=1958841 | series: 1200000000@44000@thermal_zone7 1200000000@44000@thermal_zone7 1200000000@44000@thermal_zone7 1200000000@44000@thermal_zone7 1200000000@44000@thermal_zone4 1200000000@44000@thermal_zone4 1200000000@44000@thermal_zone4 1200000000@44000@thermal_zone4
+Terminated
+pinned 8     10.239  527.4          17.58    18/18         resid: 1200000000Hz:10240ms accounted=10240ms | old_parser: 1200000000Hz:+10240ms  | n=8 hot_max=44000@thermal_zone7 vpu_hz=1200000000..1200000000 cpu_khz_max=1841801 | series: 1200000000@44000@thermal_zone7 1200000000@44000@thermal_zone4 1200000000@44000@thermal_zone7 1200000000@44000@thermal_zone7 1200000000@44000@thermal_zone7 1200000000@44000@thermal_zone7 1200000000@44000@thermal_zone4 1200000000@44000@thermal_zone4
+pinned 9     10.278  525.3          17.51    18/18         resid: 1200000000Hz:10280ms accounted=10280ms | old_parser: 1200000000Hz:+10280ms  | n=8 hot_max=44000@thermal_zone11 vpu_hz=1200000000..1200000000 cpu_khz_max=1679369 | series: 1200000000@44000@thermal_zone11 1200000000@44000@thermal_zone7 1200000000@44000@thermal_zone4 1200000000@44000@thermal_zone7 1200000000@44000@thermal_zone4 1200000000@44000@thermal_zone4 1200000000@44000@thermal_zone4 1200000000@44000@thermal_zone4
+pinned 10    10.261  526.2          17.54    18/18         resid: 1200000000Hz:10264ms accounted=10264ms | old_parser: 1200000000Hz:+10264ms  | n=8 hot_max=44000@thermal_zone7 vpu_hz=1200000000..1200000000 cpu_khz_max=2170898 | series: 1200000000@44000@thermal_zone7 1200000000@44000@thermal_zone7 1200000000@44000@thermal_zone4 1200000000@44000@thermal_zone4 1200000000@44000@thermal_zone4 1200000000@44000@thermal_zone4 1200000000@44000@thermal_zone4 1200000000@44000@thermal_zone4
+pinned 11    10.258  526.3          17.54    18/18         resid: 1200000000Hz:10260ms accounted=10260ms | old_parser: 1200000000Hz:+10260ms  | n=8 hot_max=44000@thermal_zone4 vpu_hz=1200000000..1200000000 cpu_khz_max=2600000 | series: 1200000000@44000@thermal_zone4 1200000000@44000@thermal_zone7 1200000000@44000@thermal_zone4 1200000000@44000@thermal_zone4 1200000000@44000@thermal_zone4 1200000000@44000@thermal_zone4 1200000000@44000@thermal_zone4 1200000000@44000@thermal_zone4
+pinned 12    10.225  528.0          17.60    18/18         resid: 1200000000Hz:10228ms accounted=10228ms | old_parser: 1200000000Hz:+10228ms  | n=8 hot_max=44000@thermal_zone7 vpu_hz=1200000000..1200000000 cpu_khz_max=1409930 | series: 1200000000@44000@thermal_zone7 1200000000@44000@thermal_zone4 1200000000@44000@thermal_zone4 1200000000@44000@thermal_zone4 1200000000@44000@thermal_zone4 1200000000@44000@thermal_zone4 1200000000@44000@thermal_zone4 1200000000@44000@thermal_zone4
+pinned 13    10.250  526.8          17.56    18/18         resid: 1200000000Hz:10248ms accounted=10248ms | old_parser: 1200000000Hz:+10248ms  | n=8 hot_max=44000@thermal_zone7 vpu_hz=1200000000..1200000000 cpu_khz_max=1592987 | series: 1200000000@44000@thermal_zone7 1200000000@44000@thermal_zone4 1200000000@44000@thermal_zone4 1200000000@44000@thermal_zone4 1200000000@44000@thermal_zone4 1200000000@44000@thermal_zone4 1200000000@44000@thermal_zone4 1200000000@44000@thermal_zone4
+pinned 14    10.231  527.8          17.59    18/18         resid: 1200000000Hz:10236ms accounted=10236ms | old_parser: 1200000000Hz:+10236ms  | n=8 hot_max=44000@thermal_zone4 vpu_hz=1200000000..1200000000 cpu_khz_max=1834180 | series: 1200000000@44000@thermal_zone4 1200000000@44000@thermal_zone4 1200000000@44000@thermal_zone4 1200000000@44000@thermal_zone4 1200000000@44000@thermal_zone4 1200000000@44000@thermal_zone4 1200000000@44000@thermal_zone4 1200000000@44000@thermal_zone4
+pinned 15    10.251  526.7          17.55    18/18         resid: 1200000000Hz:10236ms accounted=10236ms | old_parser: 1200000000Hz:+10236ms  | n=8 hot_max=45000@thermal_zone7 vpu_hz=1200000000..1200000000 cpu_khz_max=2600000 | series: 1200000000@44000@thermal_zone4 1200000000@45000@thermal_zone7 1200000000@44000@thermal_zone4 1200000000@45000@thermal_zone7 1200000000@45000@thermal_zone7 1200000000@44000@thermal_zone4 1200000000@44000@thermal_zone4 1200000000@45000@thermal_zone7
+pinned 16    10.229  527.9          17.59    18/18         resid: 1200000000Hz:10232ms accounted=10232ms | old_parser: 1200000000Hz:+10232ms  | n=8 hot_max=45000@thermal_zone7 vpu_hz=1200000000..1200000000 cpu_khz_max=1996951 | series: 1200000000@44000@thermal_zone11 1200000000@44000@thermal_zone4 1200000000@45000@thermal_zone7 1200000000@44000@thermal_zone4 1200000000@44000@thermal_zone4 1200000000@45000@thermal_zone7 1200000000@44000@thermal_zone4 1200000000@45000@thermal_zone7
+measured window total: see wall_s column; loop budget was 180s
+
+===== F7 UNPIN, then the SAME control again =====
+governor requested=simple_ondemand read_back=simple_ondemand cur_freq=150000000  OK
+The control is repeated after the pinned block as well as before it, so a
+difference cannot be read off a board that merely got hotter meanwhile.
+governor   N  rep  digest_match  wall_s  aggregate_fps  streams  residency_delta
+ondemand2  1  1    1/1           0.973   308.3          10.27    150000000Hz:156ms 480000000Hz:496ms 800000000Hz:216ms 1200000000Hz:184ms accounted=1052ms 1200000000Hz:+184ms 150000000Hz:+84ms 480000000Hz:+496ms 800000000Hz:+216ms
+ondemand2  1  2    1/1           0.865   346.9          11.56    150000000Hz:132ms 480000000Hz:456ms 1200000000Hz:348ms accounted=936ms 1200000000Hz:+348ms 150000000Hz:+68ms 480000000Hz:+456ms
+ondemand2  1  3    1/1           0.838   357.8          11.92    150000000Hz:136ms 480000000Hz:408ms 1200000000Hz:368ms accounted=912ms 1200000000Hz:+368ms 150000000Hz:+68ms 480000000Hz:+408ms
+ondemand2  2  1    2/2           1.386   433.0          14.43    150000000Hz:204ms 480000000Hz:24ms 600000000Hz:428ms 1200000000Hz:884ms accounted=1540ms 1200000000Hz:+884ms 150000000Hz:+60ms 480000000Hz:+24ms 600000000Hz:+428ms
+ondemand2  2  2    2/2           1.454   412.6          13.75    150000000Hz:192ms 600000000Hz:588ms 1200000000Hz:816ms accounted=1596ms 1200000000Hz:+816ms 150000000Hz:+64ms 600000000Hz:+588ms
+ondemand2  2  3    2/2           1.397   429.4          14.31    150000000Hz:220ms 600000000Hz:424ms 1200000000Hz:888ms accounted=1532ms 1200000000Hz:+888ms 150000000Hz:+92ms 600000000Hz:+424ms
+ondemand2  4  1    4/4           3.519   340.9          11.36    150000000Hz:1316ms 480000000Hz:20ms 800000000Hz:572ms 1200000000Hz:1844ms accounted=3752ms 1200000000Hz:+1844ms 150000000Hz:+1096ms 480000000Hz:+20ms 800000000Hz:+572ms
+ondemand2  4  2    4/4           2.479   484.1          16.13    150000000Hz:304ms 600000000Hz:8ms 800000000Hz:492ms 1200000000Hz:1924ms accounted=2728ms 1200000000Hz:+1924ms 150000000Hz:+64ms 600000000Hz:+8ms 800000000Hz:+492ms
+ondemand2  4  3    4/4           2.491   481.7          16.05    150000000Hz:288ms 600000000Hz:8ms 800000000Hz:544ms 1200000000Hz:1876ms accounted=2716ms 1200000000Hz:+1876ms 150000000Hz:+76ms 600000000Hz:+8ms 800000000Hz:+544ms
+hottest zone at close: 43000@thermal_zone4
+
+===== F9 CLOSE =====
+board_clock: 2026-12-14T06:30:47+00:00
+governor now: simple_ondemand  (started as simple_ondemand; the exit trap restores it)
+vpu_clients_at_close: 0
+holders on /dev/video0 and /dev/video1 at close: none
+aipu refcount at close: 0
+MVX driver lines in dmesg over the last 30 min: 448
+    [1118200.471531] [pid:1442934,cpu3,videotestsrc0:s]MVX session: ffff80008be6bba0 v4l2: Invalid frame period from client (1/30). Return 60/1
+    [1118616.251556] [2026:12:14 06:25:08][pid:1438054,cpu0,kworker/u24:2]MVX dev: Ref is zero. csession=ffff7dbb0b396288
+    [1118631.119894] [2026:12:14 06:25:23][pid:1438054,cpu7,kworker/u24:2]MVX dev: Ref is zero. csession=ffff7dba8de3fa88
+    [1118658.864662] [2026:12:14 06:25:51][pid:1403088,cpu10,kworker/u24:1]MVX dev: Ref is zero. csession=ffff7dbae7c4c988
+    [1118706.726028] [2026:12:14 06:26:39][pid:1403088,cpu11,kworker/u24:1]MVX dev: Ref is zero. csession=ffff7dbaf155ad88
+    [1118721.676181] [2026:12:14 06:26:54][pid:1401456,cpu6,kworker/u24:5]MVX dev: Ref is zero. csession=ffff7dbb02192188
+    [1118736.888748] [2026:12:14 06:27:09][pid:1443980,cpu6,kworker/u24:0]MVX dev: Ref is zero. csession=ffff7dbb0aa16388
+    [1118751.956809] [2026:12:14 06:27:24][pid:1421338,cpu7,kworker/u24:4]MVX dev: Ref is zero. csession=ffff7dba602f2288
+    [1118775.193677] [2026:12:14 06:27:47][pid:1401456,cpu8,kworker/u24:5]MVX dev: Ref is zero. csession=ffff7dbae7c47e88
+    [1118775.193701] [pid:1401456,cpu8,kworker/u24:5]MVX dev: Ref is zero. csession=ffff7dba783a0888
+    [1118775.193712] [pid:1401456,cpu8,kworker/u24:5]MVX dev: Ref is zero. csession=ffff7dbae6edcb88
+    [1118798.078784] [2026:12:14 06:28:10][pid:1401456,cpu1,kworker/u24:5]MVX dev: Ref is zero. csession=ffff7dbafdb91388
+    [1118843.848239] [2026:12:14 06:28:56][pid:1403088,cpu9,kworker/u24:1]MVX dev: Ref is zero. csession=ffff7dbb2fbaa388
+    [1118855.276609] [2026:12:14 06:29:07][pid:1443980,cpu0,kworker/u24:0]MVX dev: Ref is zero. csession=ffff7dbae49b2688
+    [1118855.320797] [pid:1403088,cpu0,kworker/u24:1]MVX dev: Ref is zero. csession=ffff7dbb3b1edd88
+    [1118878.165379] [2026:12:14 06:29:30][pid:1438054,cpu0,kworker/u24:2]MVX dev: Ref is zero. csession=ffff7dbb18175488
+    [1118878.225366] [pid:1403088,cpu7,kworker/u24:1]MVX dev: Ref is zero. csession=ffff7dba5b0eff88
+    [1118923.905649] [2026:12:14 06:30:16][pid:1401456,cpu6,kworker/u24:5]MVX dev: Ref is zero. csession=ffff7dba5b139888
+    [1118935.363362] [2026:12:14 06:30:28][pid:1401456,cpu1,kworker/u24:5]MVX dev: Ref is zero. csession=ffff7dbae6415488
+    [1118948.923738] [2026:12:14 06:30:41][pid:1453965,cpu0,mvx_encoder]MVX dev: Waiting scheduler idle timeout.
+amvx module unload events in this window: 0
