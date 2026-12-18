@@ -86,6 +86,8 @@ For anything that must not fail, use the **USB camera** — `uvcvideo` never tou
 
 Full architecture comparison against a Raspberry Pi 5, and the alternatives we ruled out: [docs/isp-vs-rpi5.md](docs/isp-vs-rpi5.md).
 
+Vendor manual (Orange Pi 6 Plus Linux System User Manual v0.7), converted to searchable Markdown with images: [docs/orangepi6plus-manual/](docs/orangepi6plus-manual/README.md). Vendor image only; best-effort conversion, check the PDF for tables.
+
 How many streams the VPU encodes and decodes at once, and what its devfreq governor does to those figures: the evidence is in [scripts/board/logs/](scripts/board/logs/) — `vpu-evidence-*.log` for the four aggregated runs, `vpu-followup-*.log` for the 2026-12-14 pinned-clock, rate-control and paced-real-time follow-ups. [docs/parallel-encoding-research.md](docs/parallel-encoding-research.md) keeps only the input-side work and the RK3588 comparison — **its throughput numbers are withdrawn and its decode story was false**; do not cite figures from it.
 
 #### The sensor is not the cause
